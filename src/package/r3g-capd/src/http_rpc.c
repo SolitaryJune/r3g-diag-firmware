@@ -49,7 +49,7 @@ static void json_escape(const char *in, char *out, size_t out_sz) {
         if (c == '"' || c == '\\') {
             out[j++] = '\\';
             out[j++] = (char)c;
-        } else if (c >= 0x20 && c < 0x7f) {
+        } else if (c >= 0x20 && c != 0x7f) {
             out[j++] = (char)c;
         } else {
             out[j++] = '?';
