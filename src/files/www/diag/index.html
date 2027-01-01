@@ -247,6 +247,7 @@ summary{cursor:pointer;color:var(--muted);font-size:12px}
       <div class="row">
         <strong style="color:var(--amber)">② 让指定设备断开重连一次（复现连不上/掉线）</strong>
         <span id="deauthChBadge" class="pill">信道检查: --</span>
+        <button id="btnSyncCh" style="display:none;padding:2px 8px;font-size:11px" class="primary" onclick="syncDeauthCh()">一键切过去</button>
         <span id="deauthPmfBadge" class="pill" style="display:none"></span>
       </div>
       <div class="row">
@@ -519,9 +520,32 @@ function selectSta(bssid, mac) {
   document.getElementById('dBssid').value = bssid;
   document.getElementById('dSta').value = mac;
   const ap = LAST_APS.find(a => a.bssid === bssid);
-  if (ap) document.getElementById('dCh').value = ap.channel;
-  updateDeauthHint();
-  toast(`已选中设备 ${mac}，已自动填入下方盯防与测试框`);
+  if (ap && ap.channel) {
+    document.getElementById('inCh').value = ap.channel;
+    document.getElementById('selBw').value = ap.bw || 20;
+    document.getElementById('dCh').value = ap.channel;
+    ubus('r3g.diag', 'radio_lock_channel', { channel: ap.channel, bw: ap.bw || 20 }).then(r => {
+      if (r.ok && LAST_STATUS) LAST_STATUS.channel = ap.channel;
+      updateDeauthHint();
+      pollStatus();
+      toast(r.ok ? `已盯住设备 ${mac}，并自动把监听切到第 ${ap.channel} 信道！` : (r.error || '自动切信道失败'), !r.ok);
+    });
+  } else {
+    updateDeauthHint();
+    toast(`已选中设备 ${mac}，已填入下方盯防与测试框`);
+  }
+}
+
+function syncDeauthCh() {
+  const ch = parseInt(document.getElementById('dCh').value || '0', 10);
+  if (!ch) return;
+  document.getElementById('inCh').value = ch;
+  ubus('r3g.diag', 'radio_lock_channel', { channel: ch, bw: parseInt(document.getElementById('selBw').value || '20', 10) }).then(r => {
+    if (r.ok && LAST_STATUS) LAST_STATUS.channel = ch;
+    updateDeauthHint();
+    pollStatus();
+    toast(r.ok ? `已自动切换到第 ${ch} 信道！` : (r.error || '切换失败'), !r.ok);
+  });
 }
 
 function updateBwNote() {
@@ -540,6 +564,7 @@ function updateDeauthHint() {
   const b = document.getElementById('deauthChBadge');
   b.textContent = chMatch ? `信道一致（第 ${curCh} 信道）` : `信道不对（当前在第 ${curCh}，目标在第 ${ch}）`;
   b.className = 'pill ' + (chMatch ? 'ok' : 'err');
+  document.getElementById('btnSyncCh').style.display = (!chMatch && ch > 0) ? 'inline-block' : 'none';
 
   const pmfEl = document.getElementById('deauthPmfBadge');
   const ap = LAST_APS.find(a => a.bssid === bssid);
