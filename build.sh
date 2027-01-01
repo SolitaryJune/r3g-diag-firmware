@@ -18,7 +18,7 @@ docker run --rm --platform linux/amd64 \
   -u "$(id -u):$(id -g)" -e HOME=/tmp \
   -v "$PWD/work/ib:/build/ib" -v "$PWD/src/files:/build/files:ro" -w /build/ib \
   r3g-openwrt-builder:23.05 \
-  make image PROFILE="xiaomi_mi-router-3g" PACKAGES="luci-light iw-full r3g-capd -ppp -ppp-mod-pppoe" FILES="/build/files"
+  make image PROFILE="xiaomi_mi-router-3g" PACKAGES="luci-light luci-i18n-base-zh-cn luci-i18n-firewall-zh-cn iw-full r3g-capd -ppp -ppp-mod-pppoe" FILES="/build/files"
 
 K1=$(ls work/ib/bin/targets/ramips/mt7621/*xiaomi_mi-router-3g-squashfs-kernel1.bin)
 K1_SIZE=$(stat -c%s "$K1")

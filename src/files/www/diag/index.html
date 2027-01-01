@@ -3,29 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>小米 R3G 无线诊断仪 · V5.1</title>
+<title>小米 R3G Wi-Fi 故障诊断仪</title>
 <style>
-:root{--bg:#0b1120;--card:#111a2e;--border:#24324d;--text:#e2e8f0;--muted:#94a3b8;--cyan:#38bdf8;--green:#22c55e;--amber:#f59e0b;--red:#ef4444;--violet:#a78bfa}
+:root{--bg:#0b1120;--card:#111a2e;--border:#24324d;--text:#e2e8f0;--muted:#94a3b8;--cyan:#38bdf8;--green:#22c55e;--amber:#f59e0b;--red:#ef4444}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:13px;line-height:1.45}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","SF Pro Text",system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:13px;line-height:1.5}
 header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 18px;background:#0f172a;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10}
-h1{margin:0;font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px}
-.pill{padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid var(--border);background:#1e293b}
+h1{margin:0;font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{padding:2px 9px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid var(--border);background:#1e293b}
 .pill.ok{color:var(--green);border-color:#14532d;background:#052e16}
 .pill.warn{color:var(--amber);border-color:#78350f;background:#451a03}
 .pill.err{color:var(--red);border-color:#7f1d1d;background:#450a0a}
 .pill.info{color:var(--cyan);border-color:#0c4a6e;background:#082f49}
 main{max-width:1360px;margin:0 auto;padding:14px;display:grid;gap:14px}
+.guide{background:linear-gradient(135deg,#0f223d,#111a2e);border:1px solid #1d4ed8;border-radius:10px;padding:12px 15px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.guide-step{display:flex;gap:9px;align-items:flex-start}
+.guide-num{width:22px;height:22px;border-radius:50%;background:#0284c7;color:#fff;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
 .banner{padding:10px 14px;border-radius:8px;display:none;align-items:center;justify-content:space-between;gap:10px;font-weight:600}
 .banner.err{background:#450a0a;border:1px solid var(--red);color:#fecaca}
 .banner.warn{background:#451a03;border:1px solid var(--amber);color:#fde68a}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:10px}
 .two{display:grid;grid-template-columns:1.15fr 1fr;gap:14px}
 @media(max-width:960px){.two{grid-template-columns:1fr}}
 .card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px}
-.card h2{margin:0 0 10px;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#f8fafc}
+.card h2{margin:0 0 8px;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#f8fafc}
+.hint{font-size:12px;color:var(--muted);margin-bottom:10px}
 .stat-label{font-size:11px;color:var(--muted)}
-.stat-val{font-size:20px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.stat-val{font-size:19px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .row+.row{margin-top:10px}
 select,input[type=text],input[type=number],input[type=password]{background:#0b1222;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 9px;font-size:12px}
@@ -38,192 +42,227 @@ button.danger{background:#b91c1c;border-color:#991b1b;color:#fff}
 button.amber{background:#b45309;border-color:#92400e;color:#fff}
 button:disabled{opacity:.45;cursor:not-allowed}
 table{width:100%;border-collapse:collapse;font-size:12px}
-th,td{padding:6px 7px;border-bottom:1px solid #1e293b;text-align:left;white-space:nowrap}
+th,td{padding:7px 7px;border-bottom:1px solid #1e293b;text-align:left;white-space:nowrap}
 th{color:var(--muted);font-weight:600;font-size:11px}
 tbody tr:hover{background:#172238}
-.scroll{overflow:auto;max-height:300px}
+.scroll{overflow:auto;max-height:310px}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .bar{height:8px;border-radius:99px;background:#1e293b;overflow:hidden;display:flex;margin-top:6px}
 .bar-ring{background:var(--cyan)}
 .bar-latch{background:var(--amber)}
 code.cmd{display:block;padding:8px 10px;background:#070d1a;border:1px solid var(--border);border-radius:6px;font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#7dd3fc;overflow-x:auto;user-select:all}
 .chk{display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none}
-.modal{position:fixed;inset:0;background:rgba(2,6,23,.82);display:flex;align-items:center;justify-content:center;z-index:50}
+.modal{position:fixed;inset:0;background:rgba(2,6,23,.84);display:flex;align-items:center;justify-content:center;z-index:50}
 .modal-box{width:340px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px}
-.toast{position:fixed;right:16px;bottom:16px;background:#1e293b;border:1px solid var(--cyan);padding:9px 14px;border-radius:8px;display:none;z-index:60;max-width:420px}
+.toast{position:fixed;right:16px;bottom:16px;background:#1e293b;border:1px solid var(--cyan);padding:9px 14px;border-radius:8px;display:none;z-index:60;max-width:440px}
+details{margin-top:8px}
+summary{cursor:pointer;color:var(--muted);font-size:12px}
 </style>
 </head>
 <body>
 <header>
   <h1>
-    <span>小米 R3G 无线诊断仪</span>
-    <span class="pill info">V5.1 Final</span>
+    <span>小米 R3G Wi-Fi 故障诊断仪</span>
+    <span class="pill info">V5.1.1</span>
     <span id="hdrCap" class="pill">连接中...</span>
-    <span id="hdrTopo" class="pill">5G 监听</span>
+    <span id="hdrTopo" class="pill">正在查 5G Wi-Fi</span>
   </h1>
   <div class="row">
-    <a href="/cgi-bin/luci/admin/system/flash" target="_blank" style="color:var(--cyan);text-decoration:none;font-size:12px">LuCI 升级/网口 ↗</a>
-    <button class="amber" onclick="doSnapshot()">拍 30s 快照</button>
-    <button class="danger" onclick="doSafeReset()">防失联复位</button>
+    <a href="/cgi-bin/luci/admin/system/flash" target="_blank" style="color:var(--cyan);text-decoration:none;font-size:12px">路由器设置 / 升级固件 ↗</a>
+    <button class="amber" onclick="doSnapshot()">马上保存刚才 30 秒</button>
+    <button class="danger" onclick="doSafeReset()">一键恢复默认热点</button>
   </div>
 </header>
 
 <main>
+  <!-- 3-Step Plain Chinese Onboarding -->
+  <div class="guide">
+    <div class="guide-step">
+      <div class="guide-num">1</div>
+      <div><strong>先扫描附近的 Wi-Fi</strong><br><span class="stat-label">点下方蓝色“扫描附近 Wi-Fi”按钮，几秒钟就能列出周围路由器和正在上网的手机/电脑。</span></div>
+    </div>
+    <div class="guide-step">
+      <div class="guide-num">2</div>
+      <div><strong>点一下“锁定排查”</strong><br><span class="stat-label">选中你要查的 Wi-Fi，路由器就会一直盯紧它的信道并在内存里像行车记录仪一样循环录制。</span></div>
+    </div>
+    <div class="guide-step">
+      <div class="guide-num">3</div>
+      <div><strong>出事自动存，随时下载分析</strong><br><span class="stat-label">一旦抓到掉线、连不上、密码失败或信号暴跌，自动保存前后 30 秒记录，点“下载”交给 Wireshark 看！</span></div>
+    </div>
+  </div>
+
   <div id="usbBanner" class="banner err">
-    <span>⚠ USB 3.0 5Gbps 射频干扰警告：监听 2.4GHz 时检测到 USB 3.0 高速设备，将显著劣化底噪与丢包，请拔出 USB3 设备！</span>
+    <span>⚠ 检测到路由器插着 USB 3.0 高速设备！它会产生强烈电磁干扰，影响 2.4G Wi-Fi 排查，建议先拔掉 U 盘/硬盘。</span>
   </div>
   <div id="dfsBanner" class="banner warn">
-    <span>ℹ 当前 5GHz 信道受 DFS / NO_IR 监管限制：被动抓包与黑匣子正常，主动发包激励（Probe/Deauth）已由内核监管状态自动禁止。</span>
+    <span>ℹ 当前 5G 信道属于雷达避让信道：正常监听和黑匣子录制完全不受影响，只是按法规不能主动发测试包。</span>
   </div>
 
+  <!-- Live Telemetry (Plain Chinese) -->
   <div class="grid">
-    <div class="card"><div class="stat-label">监听信道 / 频宽</div><div class="stat-val" id="mChan">--</div><div class="stat-label" id="mFreq">-- MHz</div></div>
-    <div class="card"><div class="stat-label">抓包速率 / 吞吐</div><div class="stat-val" id="mPps">0 pps</div><div class="stat-label" id="mMbps">0.00 Mbps</div></div>
-    <div class="card"><div class="stat-label">CCA 信道繁忙 / 底噪</div><div class="stat-val" id="mBusy">0%</div><div class="stat-label" id="mNoise">-95 dBm</div></div>
-    <div class="card"><div class="stat-label">丢包 (tp_drops / rx)</div><div class="stat-val" id="mDrops">0 / 0</div><div class="stat-label" id="mStrm">流客户端: 0 (跳帧 0)</div></div>
-    <div class="card"><div class="stat-label">双核负载 (Core0 / Core1)</div><div class="stat-val" id="mCpu">0% / 0%</div><div class="stat-label" id="mCpuMode">CPU2+CPU3 共享 L1</div></div>
+    <div class="card"><div class="stat-label">正在盯哪个 Wi-Fi 信道</div><div class="stat-val" id="mChan">--</div><div class="stat-label" id="mFreq">等待连接...</div></div>
+    <div class="card"><div class="stat-label">当前抓包速度</div><div class="stat-val" id="mPps">0 个/秒</div><div class="stat-label" id="mMbps">实时流量 0.00 Mbps</div></div>
+    <div class="card"><div class="stat-label">信道拥堵程度</div><div class="stat-val" id="mBusy">0%</div><div class="stat-label" id="mNoise">环境背景干扰 -95 dBm</div></div>
+    <div class="card"><div class="stat-label">漏抓统计（越接近 0 越好）</div><div class="stat-val" id="mDrops">0 个</div><div class="stat-label" id="mStrm">电脑实时看包: 0 路</div></div>
+    <div class="card"><div class="stat-label">路由器处理器占用</div><div class="stat-val" id="mCpu">0% / 0%</div><div class="stat-label" id="mCpuMode">管理核 / 抓包核</div></div>
     <div class="card">
-      <div class="stat-label">96MB 零拷贝 Slab 池</div>
-      <div class="stat-val" id="mSlab">0 / 0 MB</div>
+      <div class="stat-label">黑匣子内存（固定上限，不会卡死）</div>
+      <div class="stat-val" id="mSlab">录 0 / 存 0 MB</div>
       <div class="bar"><div id="bRing" class="bar-ring" style="width:0%"></div><div id="bLatch" class="bar-latch" style="width:0%"></div></div>
-      <div class="stat-label" id="mMem">可用内存: -- MB</div>
+      <div class="stat-label" id="mMem">路由器剩余空闲内存: -- MB</div>
     </div>
   </div>
 
+  <!-- Step 1 & 2 Controls -->
   <div class="two">
     <div class="card">
-      <h2><span>1. 采集引擎与内核 cBPF 控制</span><span class="pill info" id="mModePill">diag</span></h2>
+      <h2><span>一、扫描附近的 Wi-Fi 与切换排查频段</span><span class="pill" id="mLanPill">网线 --</span></h2>
+      <div class="hint">小米 R3G 有两张无线网卡：一张用来给你连手机/电脑，另一张专门负责监听排查，互不干扰。</div>
       <div class="row">
-        <label>cBPF 模式:</label>
-        <select id="selMode">
-          <option value="diag">diag · 诊断精华（Mgmt+EAPOL，极低内存）</option>
-          <option value="header">header · 极速空口头（加密帧截 96B，追踪 RSSI）</option>
-          <option value="snap256">snap256 · 头部透视（全帧 256B）</option>
-          <option value="full">full · 全量原始帧（建议千兆 LAN 直连）</option>
-        </select>
-        <label class="chk"><input type="checkbox" id="chkCtrl">含控制帧 (MT76 L1)</label>
-        <label class="chk"><input type="checkbox" id="chkFcs">含坏帧 FCS</label>
+        <button class="primary" onclick="startScan(50)">扫描附近 5G Wi-Fi（约 4 秒）</button>
+        <button class="primary" onclick="startScan(24)">扫描附近 2.4G Wi-Fi（约 2 秒）</button>
+        <span id="scanState" class="stat-label">准备就绪</span>
       </div>
       <div class="row">
-        <label>信道:</label>
-        <input type="number" id="inCh" value="36" min="1" max="165" style="width:74px">
-        <label>频宽:</label>
-        <select id="selBw" onchange="updateBwNote()">
-          <option value="20">20MHz（最高灵敏度）</option>
-          <option value="40">40MHz（-3dB 灵敏度）</option>
-          <option value="80">80MHz（-6dB，仅 5G）</option>
-        </select>
-        <button class="good" onclick="doCapStart(false)">应用 / 开始录制</button>
-        <button onclick="doCapStop()">停止</button>
-        <button onclick="doCapStart(true)">清空环并重录</button>
-      </div>
-      <div id="bwNote" class="stat-label" style="margin-top:6px">MT7603E/MT7612E 物理边界：不解调 Wi-Fi 6/7 高速业务帧，100% 稳定捕获所有 Wi-Fi 4/5/6/7 管理帧与未加密 EAPOL。</div>
-      <div class="row" style="margin-top:10px">
-        <code class="cmd" id="wsCmd" style="flex:1">curl -sN http://192.168.77.1:8088/live.pcap | wireshark -k -i -</code>
-        <button onclick="copyWs()">复制实时流命令</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2><span>2. 射频拓扑与双核调度</span><span class="pill" id="mLanPill">LAN --</span></h2>
-      <div class="row">
-        <button id="btn5g" onclick="switchTopo('5g_mon')">无线 · 监听 5G（2.4G 管理）</button>
-        <button id="btn24g" onclick="switchTopo('24g_mon')">无线 · 监听 2.4G（5G 管理）</button>
-        <button id="btnWired" onclick="switchTopo('wired_5g')">有线实验室（静音关热点）</button>
-      </div>
-      <div class="row">
-        <label>采集线程调度:</label>
-        <select id="selCpuMode" onchange="setCpuMode()">
-          <option value="default">默认：CPU2 (IRQ) + CPU3 (采集) · Core1 共享 L1</option>
-          <option value="dualcore">极限：CPU2 (IRQ) + CPU1 (采集) · 双物理核并行</option>
-        </select>
-      </div>
-      <div class="row">
-        <label>被动跳频扫描 (150ms/ch):</label>
-        <button class="primary" onclick="startScan(50)">扫 5G (~3.6s)</button>
-        <button class="primary" onclick="startScan(24)">扫 2.4G (~2.0s)</button>
-        <span id="scanState" class="stat-label">就绪</span>
+        <span class="stat-label">要查哪个频段？</span>
+        <button id="btn5g" onclick="switchTopo('5g_mon')">查 5G Wi-Fi（用 2.4G 连我 · 默认）</button>
+        <button id="btn24g" onclick="switchTopo('24g_mon')">查 2.4G Wi-Fi（用 5G 连我）</button>
+        <button id="btnWired" onclick="switchTopo('wired_5g')">插网线专用（关掉热点防干扰）</button>
       </div>
       <div class="stat-label" style="margin-top:8px">
-        防失联：前端 + 后端双重拦截误切管理频段；路由器 Reset 短按 1–4s 恢复默认热点（长按 ≥10s 才出厂重置）。
+        防失联保护：点错频段会自动拦截；万一连不上了，按住路由器背面 <b>Reset 键 2~3 秒</b>松手即可秒回默认热点（长按 10 秒以上才恢复出厂）。
       </div>
+    </div>
+
+    <div class="card">
+      <h2><span>二、黑匣子录制精细度与电脑实时看包</span><span class="pill info" id="mModePill">省空间排查</span></h2>
+      <div class="hint">平时用默认的“省空间排查”就能查清 90% 的断网/连不上问题；查“信号突然变差”选“信号波动追踪”。</div>
+      <div class="row">
+        <label>录制模式:</label>
+        <select id="selMode">
+          <option value="diag">省空间排查（推荐 · 查掉线/连不上/密码认证，能录很久）</option>
+          <option value="header">信号波动追踪（额外记录加密设备的信号强弱变化）</option>
+          <option value="snap256">进阶深度分析（保留每个包前 256 字节头部）</option>
+          <option value="full">完整全量录制（数据量极大，建议插网线时再开）</option>
+        </select>
+      </div>
+      <div class="row">
+        <label>信道号:</label>
+        <input type="number" id="inCh" value="36" min="1" max="165" style="width:72px">
+        <label>频宽:</label>
+        <select id="selBw" onchange="updateBwNote()">
+          <option value="20">20MHz（信号最灵敏 · 推荐）</option>
+          <option value="40">40MHz（范围更宽，灵敏度略降）</option>
+          <option value="80">80MHz（仅 5G，抓高速宽频包）</option>
+        </select>
+        <button class="good" onclick="doCapStart(false)">应用并开始录制</button>
+        <button onclick="doCapStop()">暂停</button>
+        <button onclick="doCapStart(true)">清空重录</button>
+      </div>
+      <div id="bwNote" class="stat-label" style="margin-top:6px">提示：R3G 硬件是 Wi-Fi 5 芯片，不能解开 Wi-Fi 6/7 的高速业务数据，但能 100% 抓全所有 Wi-Fi 4/5/6/7 的连接、断网、漫游和密码握手过程！</div>
+      <div class="row" style="margin-top:10px">
+        <code class="cmd" id="wsCmd" style="flex:1">curl -sN http://192.168.77.1:8088/live.pcap | wireshark -k -i -</code>
+        <button onclick="copyWs()">复制实时看包命令</button>
+      </div>
+      <details>
+        <summary>高级性能选项（一般不用动）</summary>
+        <div class="row" style="margin-top:8px">
+          <label class="chk"><input type="checkbox" id="chkCtrl">同时记录应答确认帧（排查极度拥堵时勾）</label>
+          <label class="chk"><input type="checkbox" id="chkFcs">同时记录损坏错包（排查强干扰时勾）</label>
+        </div>
+        <div class="row">
+          <label>CPU 分配:</label>
+          <select id="selCpuMode" onchange="setCpuMode()">
+            <option value="default">常规模式（稳定低延迟 · 推荐）</option>
+            <option value="dualcore">双核火力全开（插网线抓 5G 80MHz 全量时开）</option>
+          </select>
+        </div>
+      </details>
     </div>
   </div>
 
+  <!-- Scan Results -->
   <div class="two">
     <div class="card">
-      <h2><span>3A. 被动扫描 AP 列表（点击一键锁信道 + 设目标）</span><span class="pill" id="apCount">0 AP</span></h2>
+      <h2><span>三、附近的 Wi-Fi 路由器</span><span class="pill" id="apCount">0 个</span></h2>
+      <div class="hint">找到你想查的 Wi-Fi，点最右边的“锁定排查”，就会自动切到它的信道开始盯防。</div>
       <div class="scroll">
         <table>
-          <thead><tr><th>SSID</th><th>BSSID</th><th>Ch/BW</th><th>RSSI</th><th>安全 / PMF</th><th>BSS Load</th><th>操作</th></tr></thead>
+          <thead><tr><th>Wi-Fi 名称</th><th>路由器地址</th><th>信道 / 频宽</th><th>信号强弱</th><th>安全与防踢保护</th><th>负载</th><th>操作</th></tr></thead>
           <tbody id="apTbody"></tbody>
         </table>
       </div>
     </div>
     <div class="card">
-      <h2><span>3B. 活跃终端 STA 列表（含加密帧发现）</span><span class="pill" id="staCount">0 STA</span></h2>
+      <h2><span>四、正在上网的手机 / 电脑</span><span class="pill" id="staCount">0 台</span></h2>
+      <div class="hint">扫描时会自动抓出正在发数据的终端；点“盯住它”可只保存这台设备的故障，或填进下方重连测试。</div>
       <div class="scroll">
         <table>
-          <thead><tr><th>STA MAC</th><th>关联 BSSID</th><th>RSSI</th><th>帧数</th><th>操作</th></tr></thead>
+          <thead><tr><th>设备硬件地址</th><th>连着哪个路由器</th><th>信号</th><th>活跃度</th><th>操作</th></tr></thead>
           <tbody id="staTbody"></tbody>
         </table>
       </div>
     </div>
   </div>
 
+  <!-- Auto-Latch & Active Trigger -->
   <div class="two">
     <div class="card">
-      <h2><span>4. 被动事件自动锁存 (Auto-Latch · 零拷贝 [T-20s, T+10s])</span>
-        <span class="row"><button onclick="clearLatches(0,true)">清除未钉选</button></span>
+      <h2><span>五、黑匣子自动抓到的故障（出事前 20 秒 + 后 10 秒）</span>
+        <span class="row"><button onclick="clearLatches(0,true)">清空未收藏记录</button></span>
       </h2>
+      <div class="hint">不用盯着屏幕！只要出现异常踢下线、连不上、密码握手失败、信号暴跌或信道堵爆，这里会自动存成 .pcap 文件。</div>
       <div class="row">
-        <label class="chk"><input type="checkbox" id="chkLatchEn" checked onchange="saveLatchCfg()">启用自动锁存</label>
-        <label class="chk"><input type="checkbox" id="chkBenign" checked onchange="saveLatchCfg()">忽略良性离网 (Reason 3/8)</label>
-        <label class="chk"><input type="checkbox" id="chkFltTgt" onchange="saveLatchCfg()">仅锁存选定目标</label>
+        <label class="chk"><input type="checkbox" id="chkLatchEn" checked onchange="saveLatchCfg()">开启出事自动保存</label>
+        <label class="chk"><input type="checkbox" id="chkBenign" checked onchange="saveLatchCfg()">忽略正常主动断开（减少误报）</label>
+        <label class="chk"><input type="checkbox" id="chkFltTgt" onchange="saveLatchCfg()">只保存我盯住的目标</label>
       </div>
       <div class="row">
-        <input type="text" id="lBssid" placeholder="关注 BSSID (可选)" class="mono" style="width:155px">
-        <input type="text" id="lSta" placeholder="关注 STA MAC (可选)" class="mono" style="width:155px">
-        <button onclick="saveLatchCfg()">保存过滤目标</button>
+        <input type="text" id="lBssid" placeholder="盯住的路由器地址（可留空）" class="mono" style="width:175px">
+        <input type="text" id="lSta" placeholder="盯住的手机/电脑地址（可留空）" class="mono" style="width:185px">
+        <button onclick="saveLatchCfg()">保存盯防目标</button>
       </div>
       <div class="scroll" style="margin-top:10px">
         <table>
-          <thead><tr><th>#</th><th>时间</th><th>事件摘要</th><th>Ch</th><th>大小</th><th>操作</th></tr></thead>
+          <thead><tr><th>编号</th><th>发生时间</th><th>发生了什么问题</th><th>信道</th><th>文件大小</th><th>操作</th></tr></thead>
           <tbody id="latchTbody"></tbody>
         </table>
       </div>
     </div>
 
     <div class="card">
-      <h2><span>5. 受控主动发包激励 (AF_PACKET + Radiotap TX)</span><span class="pill warn">四重硬校验</span></h2>
+      <h2><span>六、主动排查工具（测响应速度 / 复现重连）</span><span class="pill warn">安全受控</span></h2>
+      <div class="hint">用来测试某个路由器反应快不快、探测隐藏名称的 Wi-Fi，或者让自己的手机断开重连一次，直接录下完整连网过程。</div>
       <div class="row">
-        <strong style="color:var(--cyan)">定向 Probe Req</strong>
-        <input type="text" id="pBssid" placeholder="目标单播 BSSID" class="mono" style="width:150px">
-        <input type="text" id="pSsid" placeholder="隐藏 SSID (可选)" style="width:130px">
-        <input type="number" id="pCnt" value="3" min="1" max="5" style="width:55px">
-        <button class="primary" onclick="doProbe()">发送 Probe</button>
-        <span id="probeRtt" class="stat-label">RTT: --</span>
+        <strong style="color:var(--cyan)">① 测路由器反应速度 / 探隐藏 Wi-Fi</strong>
+      </div>
+      <div class="row">
+        <input type="text" id="pBssid" placeholder="路由器硬件地址" class="mono" style="width:155px">
+        <input type="text" id="pSsid" placeholder="猜隐藏 Wi-Fi 名（可留空）" style="width:155px">
+        <input type="number" id="pCnt" value="3" min="1" max="5" style="width:55px" title="发送次数（最多5次）">
+        <button class="primary" onclick="doProbe()">发探测包</button>
+        <span id="probeRtt" class="stat-label">响应延迟: --</span>
       </div>
       <hr style="border:0;border-top:1px solid var(--border);margin:12px 0">
       <div class="row">
-        <strong style="color:var(--amber)">受控 Deauth 复现重连</strong>
-        <span id="deauthChBadge" class="pill">信道校验: --</span>
+        <strong style="color:var(--amber)">② 让指定设备断开重连一次（复现连不上/掉线）</strong>
+        <span id="deauthChBadge" class="pill">信道检查: --</span>
         <span id="deauthPmfBadge" class="pill" style="display:none"></span>
       </div>
       <div class="row">
-        <input type="text" id="dBssid" placeholder="精确 BSSID" class="mono" style="width:155px" oninput="updateDeauthHint()">
-        <input type="text" id="dSta" placeholder="精确 STA MAC" class="mono" style="width:155px" oninput="updateDeauthHint()">
-        <input type="number" id="dCh" placeholder="目标信道" style="width:82px" oninput="updateDeauthHint()">
+        <input type="text" id="dBssid" placeholder="路由器地址" class="mono" style="width:155px" oninput="updateDeauthHint()">
+        <input type="text" id="dSta" placeholder="手机/电脑地址" class="mono" style="width:155px" oninput="updateDeauthHint()">
+        <input type="number" id="dCh" placeholder="所在信道" style="width:82px" oninput="updateDeauthHint()">
       </div>
       <div class="row">
-        <label class="chk"><input type="checkbox" id="chkAuth" onchange="updateDeauthHint()">我确认拥有该测试终端 / 已获明确授权</label>
-        <label class="chk"><input type="checkbox" id="chkExpert">专家模式（允许手工填入休眠/未扫描 STA）</label>
+        <label class="chk"><input type="checkbox" id="chkAuth" onchange="updateDeauthHint()">我确认这台设备是我自己的（或已获授权）</label>
+        <label class="chk"><input type="checkbox" id="chkExpert">允许手动填地址（设备刚休眠没扫到时勾选）</label>
       </div>
       <div class="row">
-        <button id="btnDeauth" class="danger" disabled onclick="doDeauth()">发送 3 组双向 Deauth 并追踪 15s 重连</button>
+        <button id="btnDeauth" class="danger" disabled onclick="doDeauth()">触发重连，并自动录下接下来 15 秒过程</button>
       </div>
       <div class="stat-label" style="margin-top:6px">
-        后端硬拦截：广播/组播 MAC (mac[0]&amp;0x01) · 未授权勾选 · 信道不匹配 · DFS NO_IR 信道；目标启用 WPA3/PMF-Required 时显式提示。
+        安全限制：严禁对所有设备群发，每次只对单台设备发 3 组重连包；若路由器开了 WPA3 防踢保护，手机会自动忽略（页面会提示）。
       </div>
     </div>
   </div>
@@ -231,11 +270,11 @@ code.cmd{display:block;padding:8px 10px;background:#070d1a;border:1px solid var(
 
 <div id="loginModal" class="modal" style="display:none">
   <div class="modal-box">
-    <h2 style="margin:0 0 10px">登录小米 R3G 诊断仪</h2>
-    <div class="stat-label" style="margin-bottom:10px">通过 OpenWrt 原生 /ubus ACL 认证（默认 root / admin）</div>
+    <h2 style="margin:0 0 8px">登录小米 R3G 诊断仪</h2>
+    <div class="stat-label" style="margin-bottom:10px">默认账号 <b>root</b>，默认密码 <b>admin</b>（如果刚刷完旧版密码可能为空，直接点登录试试）</div>
     <div class="row"><input type="text" id="lgUser" value="root" style="width:100%"></div>
-    <div class="row"><input type="password" id="lgPass" value="admin" placeholder="密码" style="width:100%" onkeydown="if(event.key==='Enter')doLogin()"></div>
-    <div class="row"><button class="primary" style="width:100%" onclick="doLogin()">登录</button></div>
+    <div class="row"><input type="password" id="lgPass" value="admin" placeholder="输入管理密码" style="width:100%" onkeydown="if(event.key==='Enter')doLogin()"></div>
+    <div class="row"><button class="primary" style="width:100%" onclick="doLogin()">进入诊断控制台</button></div>
     <div id="lgErr" class="stat-label" style="color:var(--red);margin-top:8px"></div>
   </div>
 </div>
@@ -246,13 +285,20 @@ let SID = localStorage.getItem('r3g_ubus_sid') || '';
 let RPC_ID = 1, LAST_STATUS = null, LAST_APS = [], TIME_SYNCED = false;
 const HOST = location.hostname || '192.168.77.1';
 
+const MODE_LABELS = {
+  diag: '省空间排查',
+  header: '信号波动追踪',
+  snap256: '进阶深度分析',
+  full: '完整全量录制'
+};
+
 function toast(msg, isErr) {
   const el = document.getElementById('toast');
   el.textContent = msg;
   el.style.borderColor = isErr ? 'var(--red)' : 'var(--cyan)';
   el.style.display = 'block';
   clearTimeout(window._tt);
-  window._tt = setTimeout(() => el.style.display = 'none', 3600);
+  window._tt = setTimeout(() => el.style.display = 'none', 4000);
 }
 
 async function ubus(obj, method, params = {}) {
@@ -267,7 +313,7 @@ async function ubus(obj, method, params = {}) {
   const d = await r.json();
   if (d.error) {
     if (d.error.code === -32002) { showLogin(); throw new Error('auth'); }
-    throw new Error(d.error.message || 'ubus error');
+    throw new Error(d.error.message || '通信失败');
   }
   const res = d.result || [];
   if (res[0] === 6) { showLogin(); throw new Error('auth'); }
@@ -283,7 +329,7 @@ async function doLogin() {
       username: document.getElementById('lgUser').value,
       password: document.getElementById('lgPass').value
     });
-    if (!res.ubus_rpc_session) throw new Error('用户名或密码错误');
+    if (!res.ubus_rpc_session) throw new Error('账号或密码不对，请重试');
     SID = res.ubus_rpc_session;
     localStorage.setItem('r3g_ubus_sid', SID);
     document.getElementById('lgErr').textContent = '';
@@ -307,6 +353,39 @@ function esc(s) {
   const m = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   return String(s || '').replace(/[&<>"']/g, c => m[c]);
 }
+function rssiLabel(r) {
+  if (!r || r === 0) return '--';
+  if (r >= -55) return `${r} dBm（很强）`;
+  if (r >= -70) return `${r} dBm（良好）`;
+  if (r >= -82) return `${r} dBm（偏弱）`;
+  return `${r} dBm（极弱）`;
+}
+function busyLabel(p) {
+  if (p >= 80) return `${p}%（严重拥堵!）`;
+  if (p >= 50) return `${p}%（比较忙）`;
+  return `${p}%（畅通）`;
+}
+function humanizeSummary(s) {
+  if (!s) return '故障记录';
+  return s
+    .replace('Manual 30s Snapshot', '你手动拍的过去 30 秒快照')
+    .replace('Controlled Deauth Reconnect Trace', '主动重连测试（已录下 15 秒连网过程）')
+    .replace('Controlled Deauth Trace (WPA3/PMF-Required Warning)', '主动重连测试（对方开启了 WPA3 防踢保护）')
+    .replace('Deauth reason=', '被路由器/设备踢下线 · 原因码 ')
+    .replace('Disassoc reason=', '无线连接被断开 · 原因码 ')
+    .replace('Auth retry storm (>=3 in 3s)', '3 秒内连续请求验证 ≥3 次无响应（可能信号太差或被拒）')
+    .replace('Assoc retry storm (>=3 in 3s)', '3 秒内连续请求关联 ≥3 次无响应')
+    .replace('Auth failed status=', '无线验证被拒绝 · 状态码 ')
+    .replace('Assoc/Reassoc rejected status=', '接入请求被路由器拒绝 · 状态码 ')
+    .replace('EAPOL 4-Way timeout (>5s after M1)', '密码四次握手超时（超 5 秒没完成，可能密码错或丢包）')
+    .replace('EAPOL M1 retransmission >=3', '密码握手第 1 步连续重传 ≥3 次（终端没回应）')
+    .replace('EAPOL M3 retransmission >=3', '密码握手第 3 步连续重传 ≥3 次')
+    .replace('Same-channel Reassoc BSSID roam', '设备在同信道切换了漫游节点')
+    .replace('STA RSSI sudden drop', '设备信号突然暴跌')
+    .replace('Target STA silent >5s (disconnect or off-channel roam)', '盯住的设备超过 5 秒没动静（可能掉线或切去别的信道了）')
+    .replace('Channel CCA congestion', '当前信道严重拥堵')
+    .replace('Capture drop spike:', '流量太大出现漏抓：');
+}
 
 async function pollStatus() {
   try {
@@ -319,44 +398,49 @@ async function pollStatus() {
       const nowSec = Math.floor(Date.now() / 1000);
       if (Math.abs(nowSec - s.epoch) > 30) {
         await ubus('r3g.diag', 'sys_sync_time', { epoch: nowSec });
-        toast('已自动将 Mac 浏览器 UTC 时间同步至 R3G');
+        toast('已自动把电脑时间同步给路由器，故障时间现在完全准确了');
       }
       TIME_SYNCED = true;
     }
 
     const hc = document.getElementById('hdrCap');
-    if (s.scanning) { hc.textContent = '跳频扫描中...'; hc.className = 'pill info'; }
+    if (s.scanning) { hc.textContent = '正在扫描附近 Wi-Fi...'; hc.className = 'pill info'; }
     else if (s.capturing) { hc.textContent = '黑匣子录制中'; hc.className = 'pill ok'; }
-    else { hc.textContent = '已停止'; hc.className = 'pill'; }
+    else { hc.textContent = '已暂停录制'; hc.className = 'pill'; }
 
-    const topoMap = { '5g_mon': '无线 · 监听 5G', '24g_mon': '无线 · 监听 2.4G', 'wired_5g': '有线实验室 (5G)' };
+    const topoMap = {
+      '5g_mon': '正在查 5G Wi-Fi（2.4G 热点管理）',
+      '24g_mon': '正在查 2.4G Wi-Fi（5G 热点管理）',
+      'wired_5g': '插网线专用模式（已关热点防干扰）'
+    };
     document.getElementById('hdrTopo').textContent = topoMap[s.topology] || s.topology;
-    document.getElementById('mLanPill').textContent = s.lan_up ? '千兆 LAN 已连' : 'LAN 未插线';
+    document.getElementById('mLanPill').textContent = s.lan_up ? '千兆网线已插好' : '当前走无线连接';
     document.getElementById('mLanPill').className = 'pill ' + (s.lan_up ? 'ok' : '');
 
     document.getElementById('usbBanner').style.display = s.usb3_warn ? 'flex' : 'none';
     document.getElementById('dfsBanner').style.display = (s.is_dfs || s.no_ir) ? 'flex' : 'none';
 
-    document.getElementById('mChan').textContent = `CH ${s.channel || '--'} / ${s.bw || 20}MHz`;
-    document.getElementById('mFreq').textContent = `${s.freq || '--'} MHz${s.is_dfs ? ' · DFS' : ''}${s.no_ir ? ' · NO_IR' : ''}`;
-    document.getElementById('mPps').textContent = `${s.pps || 0} pps`;
-    document.getElementById('mMbps').textContent = `${((s.bps || 0) / 1e6).toFixed(2)} Mbps`;
-    document.getElementById('mBusy').textContent = `${s.chan_busy || 0}%`;
-    document.getElementById('mNoise').textContent = `${s.noise || -95} dBm`;
-    document.getElementById('mDrops').textContent = `${s.tp_drops || 0} / ${s.rx_dropped || 0}`;
-    document.getElementById('mStrm').textContent = `流客户端: ${s.active_streams || 0} (跳帧 ${s.stream_drops || 0})`;
+    document.getElementById('mChan').textContent = `第 ${s.channel || '--'} 信道 / ${s.bw || 20}MHz`;
+    document.getElementById('mFreq').textContent = `频率 ${s.freq || '--'} MHz${s.is_dfs ? ' · 雷达信道' : ''}`;
+    document.getElementById('mPps').textContent = `${s.pps || 0} 个/秒`;
+    document.getElementById('mMbps').textContent = `实时流量 ${((s.bps || 0) / 1e6).toFixed(2)} Mbps`;
+    document.getElementById('mBusy').textContent = busyLabel(s.chan_busy || 0);
+    document.getElementById('mNoise').textContent = `环境背景干扰 ${s.noise || -95} dBm`;
+    const totalDrop = (s.tp_drops || 0) + (s.rx_dropped || 0);
+    document.getElementById('mDrops').textContent = `${totalDrop} 个`;
+    document.getElementById('mStrm').textContent = `电脑实时看包: ${s.active_streams || 0} 路（跳帧 ${s.stream_drops || 0}）`;
     document.getElementById('mCpu').textContent = `${s.cpu0 || 0}% / ${s.cpu1 || 0}%`;
-    document.getElementById('mCpuMode').textContent = s.cpu_mode === 'dualcore' ? 'CPU2+CPU1 双物理核并行' : 'CPU2+CPU3 共享 L1';
-    document.getElementById('mModePill').textContent = s.mode || 'diag';
+    document.getElementById('mCpuMode').textContent = s.cpu_mode === 'dualcore' ? '双核火力全开模式' : '常规稳定模式（管理核 / 抓包核）';
+    document.getElementById('mModePill').textContent = MODE_LABELS[s.mode] || s.mode || '省空间排查';
 
     const rMb = s.ring_mb || 0, lMb = s.latch_mb || 0;
-    document.getElementById('mSlab').textContent = `环 ${rMb.toFixed(1)} / 锁 ${lMb.toFixed(1)} MB`;
+    document.getElementById('mSlab').textContent = `录 ${rMb.toFixed(1)} / 存 ${lMb.toFixed(1)} MB`;
     document.getElementById('bRing').style.width = Math.min(100, (rMb / 96) * 100) + '%';
     document.getElementById('bLatch').style.width = Math.min(100, (lMb / 96) * 100) + '%';
-    document.getElementById('mMem').textContent = `可用内存: ${Math.round((s.mem_avail_kb || 0) / 1024)} / ${Math.round((s.mem_total_kb || 0) / 1024)} MB`;
+    document.getElementById('mMem').textContent = `剩余空闲内存: ${Math.round((s.mem_avail_kb || 0) / 1024)} / ${Math.round((s.mem_total_kb || 0) / 1024)} MB`;
 
     if (s.last_probe_rtt_us >= 0) {
-      document.getElementById('probeRtt').textContent = `RTT: ${(s.last_probe_rtt_us / 1000).toFixed(2)} ms (${s.last_probe_rtt_us} μs)`;
+      document.getElementById('probeRtt').textContent = `响应延迟: ${(s.last_probe_rtt_us / 1000).toFixed(2)} 毫秒`;
     }
     updateDeauthHint();
   } catch (e) {}
@@ -368,31 +452,32 @@ async function pollScan() {
     const aps = (r.aps || []).sort((a, b) => b.rssi - a.rssi);
     const stas = (r.stas || []).sort((a, b) => b.pkts - a.pkts);
     LAST_APS = aps;
-    document.getElementById('apCount').textContent = `${aps.length} AP`;
-    document.getElementById('staCount').textContent = `${stas.length} STA`;
-    document.getElementById('scanState').textContent = r.scanning ? '正在跳频采集...' : `已发现 ${aps.length} AP / ${stas.length} STA`;
+    document.getElementById('apCount').textContent = `${aps.length} 个`;
+    document.getElementById('staCount').textContent = `${stas.length} 台`;
+    document.getElementById('scanState').textContent = r.scanning ? '正在逐信道扫描...' : `已找到 ${aps.length} 个 Wi-Fi、${stas.length} 台设备`;
 
     document.getElementById('apTbody').innerHTML = aps.map(a => {
+      const pmfTxt = a.pmf === 'required' ? 'WPA3防踢保护' : (a.pmf === 'optional' ? '支持防踢' : '无防踢保护');
       const pmfCls = a.pmf === 'required' ? 'err' : (a.pmf === 'optional' ? 'warn' : '');
-      const ssid = a.hidden ? '<i style="color:var(--amber)">[隐藏 SSID]</i>' : esc(a.ssid);
+      const ssid = a.hidden ? '<i style="color:var(--amber)">[隐藏名称的 Wi-Fi]</i>' : esc(a.ssid);
       return `<tr>
         <td>${ssid}</td>
         <td class="mono">${esc(a.bssid)}</td>
-        <td>${a.channel}/${a.bw}M${a.dfs ? ' <span class="pill warn">DFS</span>' : ''}</td>
-        <td>${a.rssi} dBm</td>
-        <td>${esc(a.sec)} <span class="pill ${pmfCls}">PMF:${esc(a.pmf)}</span></td>
-        <td>${a.sta_cnt} STA / ${a.util}%</td>
-        <td><button onclick="selectAp('${esc(a.bssid)}',${a.channel},${a.bw})">锁定</button></td>
+        <td>信道 ${a.channel} / ${a.bw}M${a.dfs ? ' <span class="pill warn">雷达</span>' : ''}</td>
+        <td>${rssiLabel(a.rssi)}</td>
+        <td>${esc(a.sec)} <span class="pill ${pmfCls}">${pmfTxt}</span></td>
+        <td>${a.sta_cnt} 台 / 忙 ${a.util}%</td>
+        <td><button class="primary" onclick="selectAp('${esc(a.bssid)}',${a.channel},${a.bw})">锁定排查</button></td>
       </tr>`;
-    }).join('') || '<tr><td colspan="7" style="color:var(--muted)">点击上方“扫 5G / 扫 2.4G”开始被动扫描</td></tr>';
+    }).join('') || '<tr><td colspan="7" style="color:var(--muted)">还没扫过，点上面蓝色的“扫描附近 Wi-Fi”按钮即可</td></tr>';
 
     document.getElementById('staTbody').innerHTML = stas.map(st => `<tr>
-      <td class="mono">${esc(st.mac)}${st.random ? ' <span class="pill info">随机</span>' : ''}</td>
+      <td class="mono">${esc(st.mac)}${st.random ? ' <span class="pill info">隐私随机地址</span>' : ''}</td>
       <td class="mono">${esc(st.bssid)}</td>
-      <td>${st.rssi || '--'} dBm</td>
-      <td>${st.pkts}</td>
-      <td><button onclick="selectSta('${esc(st.bssid)}','${esc(st.mac)}')">设为目标</button></td>
-    </tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted)">暂无活跃终端</td></tr>';
+      <td>${rssiLabel(st.rssi)}</td>
+      <td>${st.pkts} 包</td>
+      <td><button onclick="selectSta('${esc(st.bssid)}','${esc(st.mac)}')">盯住它</button></td>
+    </tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted)">暂未发现活跃手机/电脑（扫描或锁定信道后会自动出现）</td></tr>';
   } catch (e) {}
 }
 
@@ -404,15 +489,15 @@ async function pollLatches() {
     document.getElementById('latchTbody').innerHTML = list.map(l => `<tr>
       <td>#${l.id}${l.pinned ? ' 📌' : ''}</td>
       <td>${fmtTs(l.ts)}</td>
-      <td title="${esc(l.bssid)} / ${esc(l.sta)}">${esc(l.summary)}${l.pending ? ' <span class="pill info">录制后10s...</span>' : ''}</td>
-      <td>${l.channel}/${l.bw}M</td>
-      <td>${fmtBytes(l.bytes)} (${l.pkts}p)</td>
+      <td title="路由器 ${esc(l.bssid)} / 设备 ${esc(l.sta)}">${esc(humanizeSummary(l.summary))}${l.pending ? ' <span class="pill info">正在补录后 10 秒...</span>' : ''}</td>
+      <td>信道 ${l.channel}</td>
+      <td>${fmtBytes(l.bytes)} (${l.pkts}包)</td>
       <td>
-        ${l.pending ? '' : `<a href="http://${HOST}:${port}/latch/${l.id}.pcap" style="color:var(--cyan);margin-right:6px">下载 .pcap</a>`}
-        <button onclick="pinLatch(${l.id},${!l.pinned})">${l.pinned ? '解钉' : '钉选'}</button>
+        ${l.pending ? '' : `<a href="http://${HOST}:${port}/latch/${l.id}.pcap" style="color:var(--cyan);margin-right:6px;font-weight:600">下载抓包</a>`}
+        <button onclick="pinLatch(${l.id},${!l.pinned})">${l.pinned ? '取消收藏' : '收藏防删'}</button>
         <button onclick="clearLatches(${l.id},false)">删</button>
       </td>
-    </tr>`).join('') || '<tr><td colspan="6" style="color:var(--muted)">暂无锁存事件（命中异常自动冻结 [T-20s, T+10s]）</td></tr>';
+    </tr>`).join('') || '<tr><td colspan="6" style="color:var(--muted)">目前一切正常，还没有抓到故障（或者点右上角“马上保存刚才 30 秒”试试）</td></tr>';
   } catch (e) {}
 }
 
@@ -424,7 +509,7 @@ function selectAp(bssid, ch, bw) {
   document.getElementById('dBssid').value = bssid;
   document.getElementById('dCh').value = ch;
   ubus('r3g.diag', 'radio_lock_channel', { channel: ch, bw }).then(r => {
-    toast(r.ok ? `已锁定信道 CH ${ch} (${bw}MHz)` : (r.error || '锁信道失败'), !r.ok);
+    toast(r.ok ? `已锁定第 ${ch} 信道（${bw}MHz），黑匣子正在盯防中！` : (r.error || '切换信道失败'), !r.ok);
     pollStatus();
   });
 }
@@ -437,14 +522,14 @@ function selectSta(bssid, mac) {
   const ap = LAST_APS.find(a => a.bssid === bssid);
   if (ap) document.getElementById('dCh').value = ap.channel;
   updateDeauthHint();
-  toast(`已填充目标 STA ${mac}`);
+  toast(`已选中设备 ${mac}，已自动填入下方盯防与测试框`);
 }
 
 function updateBwNote() {
   const bw = document.getElementById('selBw').value;
   document.getElementById('bwNote').textContent = bw === '20'
-    ? '20MHz 默认模式：保留最高接收灵敏度与完整 Radiotap。'
-    : `${bw}MHz 宽频模式：已自动换算 control_freq + center_freq1，接收灵敏度将下降约 ${bw === '40' ? '3' : '6'}dB。`;
+    ? '20MHz 推荐模式：接收信号最灵敏，断网/握手/漫游问题都能抓全。'
+    : `${bw}MHz 宽频模式：范围更宽，但微弱信号的接收灵敏度会下降约 ${bw === '40' ? '3' : '6'}dB。`;
 }
 
 function updateDeauthHint() {
@@ -454,7 +539,7 @@ function updateDeauthHint() {
   const curCh = LAST_STATUS ? LAST_STATUS.channel : 0;
   const chMatch = (!ch || ch === curCh);
   const b = document.getElementById('deauthChBadge');
-  b.textContent = chMatch ? `信道匹配 (CH ${curCh})` : `信道不匹配 (当前 CH ${curCh} ≠ ${ch})`;
+  b.textContent = chMatch ? `信道一致（第 ${curCh} 信道）` : `信道不对（当前在第 ${curCh}，目标在第 ${ch}）`;
   b.className = 'pill ' + (chMatch ? 'ok' : 'err');
 
   const pmfEl = document.getElementById('deauthPmfBadge');
@@ -462,11 +547,11 @@ function updateDeauthHint() {
   if (ap && ap.pmf === 'required') {
     pmfEl.style.display = 'inline-block';
     pmfEl.className = 'pill err';
-    pmfEl.textContent = '⚠ WPA3 / PMF-Required：未加密 Deauth 将被终端忽略';
+    pmfEl.textContent = '⚠ 该 Wi-Fi 开了 WPA3 防踢保护，手机会无视重连指令';
   } else if (ap && ap.pmf === 'optional') {
     pmfEl.style.display = 'inline-block';
     pmfEl.className = 'pill warn';
-    pmfEl.textContent = 'PMF-Optional（现代终端可能忽略未加密 Deauth）';
+    pmfEl.textContent = '该 Wi-Fi 支持防踢保护，新手机可能会忽略';
   } else {
     pmfEl.style.display = 'none';
   }
@@ -482,59 +567,60 @@ async function doCapStart(resetRing) {
     include_fcsfail: document.getElementById('chkFcs').checked,
     reset_ring: resetRing
   });
-  toast(r.ok ? '采集引擎已更新' : (r.error || '操作失败'), !r.ok);
+  toast(r.ok ? (resetRing ? '已清空旧缓存并重新开始录制' : '录制设置已生效') : (r.error || '操作失败'), !r.ok);
   pollStatus();
 }
 
 async function doCapStop() {
   await ubus('r3g.diag', 'capture_stop');
-  toast('已停止录制');
+  toast('已暂停黑匣子录制');
   pollStatus();
 }
 
 async function startScan(band) {
   if (LAST_STATUS) {
     if (LAST_STATUS.mon_radio === 'radio1' && band === 24) {
-      toast('前端防失联拦截：2.4G 是当前管理热点，请先切换拓扑至“监听 2.4G”', true); return;
+      toast('不能直接扫 2.4G：因为你现在正连着 2.4G 管理热点！请先点右边“查 2.4G Wi-Fi”切换频段', true); return;
     }
     if (LAST_STATUS.mon_radio === 'radio0' && band === 50) {
-      toast('前端防失联拦截：5G 是当前管理热点，请先切换拓扑至“监听 5G”', true); return;
+      toast('不能直接扫 5G：因为你现在正连着 5G 管理热点！请先点右边“查 5G Wi-Fi”切换频段', true); return;
     }
   }
   const r = await ubus('r3g.diag', 'radio_scan', { band });
-  toast(r.ok ? `开始 ${band === 24 ? '2.4G (~2s)' : '5G (~3.6s)'} 被动跳频扫描...` : (r.error || '扫描失败'), !r.ok);
+  toast(r.ok ? `正在扫描附近 ${band === 24 ? '2.4G（约 2 秒）' : '5G（约 4 秒）'} Wi-Fi，请稍等...` : (r.error || '扫描失败'), !r.ok);
   setTimeout(pollScan, 2500);
-  setTimeout(pollScan, 4200);
+  setTimeout(pollScan, 4500);
 }
 
 async function switchTopo(topo) {
-  if (!confirm(`确认切换拓扑为 ${topo}？（无线热点将短暂重连并自动重绑 PCIe IRQ）`)) return;
+  const names = { '5g_mon': '查 5G Wi-Fi（用 2.4G 连路由器）', '24g_mon': '查 2.4G Wi-Fi（用 5G 连路由器）', 'wired_5g': '插网线专用（关掉 Wi-Fi 热点）' };
+  if (!confirm(`确认切换到：${names[topo] || topo}？\n切换时无线会短暂断开 3 秒，重新连上 R3G-Diag 即可。`)) return;
   const r = await ubus('r3g.diag', 'ap_switch_band', { topology: topo });
-  toast(r.ok ? '拓扑切换指令已下发，约 3 秒后生效' : (r.error || '切换失败'), !r.ok);
+  toast(r.ok ? '正在切换频段，约 3 秒后完成' : (r.error || '切换失败'), !r.ok);
 }
 
 async function setCpuMode() {
   const mode = document.getElementById('selCpuMode').value;
   const r = await ubus('r3g.diag', 'cpu_mode', { mode });
-  toast(r.ok ? `采集线程已切换至 ${mode}` : '切换失败', !r.ok);
+  toast(r.ok ? (mode === 'dualcore' ? '已切到双核火力全开模式' : '已切回常规稳定模式') : '切换失败', !r.ok);
   pollStatus();
 }
 
 async function doSnapshot() {
   const r = await ubus('r3g.diag', 'latch_snapshot', { sec: 30 });
-  toast(r.ok ? `已零拷贝冻结过去 30s 快照 (#${r.id})` : '快照失败', !r.ok);
+  toast(r.ok ? `已保存过去 30 秒记录（编号 #${r.id}），在下方“自动抓到的故障”里可直接下载！` : '保存失败', !r.ok);
   pollLatches();
 }
 
 async function pinLatch(id, pin) {
   const r = await ubus('r3g.diag', 'latch_pin', { id, pin });
-  toast(r.ok ? (pin ? `已钉选 #${id}` : `已解除钉选 #${id}`) : '最多钉选 2 个重要锁存', !r.ok);
+  toast(r.ok ? (pin ? `已收藏 #${id}，不会被自动覆盖` : `已取消收藏 #${id}`) : '最多同时收藏 2 条记录', !r.ok);
   pollLatches();
 }
 
 async function clearLatches(id, all) {
   await ubus('r3g.diag', 'latch_clear', { id, all });
-  toast(all ? '已清理所有未钉选锁存' : `已删除 #${id}`);
+  toast(all ? '已清空所有未收藏的记录' : `已删除记录 #${id}`);
   pollLatches();
 }
 
@@ -546,7 +632,7 @@ async function saveLatchCfg() {
     bssid: document.getElementById('lBssid').value.trim(),
     sta: document.getElementById('lSta').value.trim()
   });
-  toast('自动锁存策略已更新');
+  toast('自动保存策略已生效');
 }
 
 async function doProbe() {
@@ -555,7 +641,7 @@ async function doProbe() {
     ssid: document.getElementById('pSsid').value.trim(),
     count: parseInt(document.getElementById('pCnt').value || '3', 10)
   });
-  toast(r.ok ? '定向 Probe 已发送，正在测量 RTT' : (r.error || '发送失败'), !r.ok);
+  toast(r.ok ? '探测包已发出，正在计算路由器响应延迟...' : (r.error || '发送失败'), !r.ok);
   setTimeout(pollStatus, 600);
 }
 
@@ -569,23 +655,23 @@ async function doDeauth() {
   });
   if (r.ok) {
     toast(r.pmf_warning
-      ? '已发送 3 组 Deauth（⚠ 目标启用 WPA3/PMF-Required，终端可能忽略）'
-      : '已发送 3 组双向 Deauth，自动开启 15s 重连追踪锁存！');
+      ? '重连包已发（⚠ 对方开了 WPA3 防踢保护，手机可能会无视）'
+      : '已发送 3 组重连包，黑匣子正在自动录下接下来 15 秒的完整连网过程！');
     setTimeout(pollLatches, 1500);
   } else {
-    toast(r.error || 'Deauth 被安全策略拦截', true);
+    toast(r.error || '操作被安全规则拦截', true);
   }
 }
 
 async function doSafeReset() {
-  if (!confirm('确认执行防失联复位（停止抓包并恢复默认 2.4G R3G-Diag 管理热点）？')) return;
+  if (!confirm('确认一键恢复默认热点（停止抓包，并切回默认的 2.4G R3G-Diag 热点）？')) return;
   await ubus('r3g.diag', 'safe_reset');
-  toast('防失联复位执行中...');
+  toast('正在恢复默认热点，约 3 秒后完成...');
 }
 
 function copyWs() {
   navigator.clipboard.writeText(document.getElementById('wsCmd').textContent)
-    .then(() => toast('已复制 Wireshark 实时流命令'))
+    .then(() => toast('已复制！打开 Mac 终端粘贴回车即可实时看包'))
     .catch(() => toast('请手动全选复制命令'));
 }
 
