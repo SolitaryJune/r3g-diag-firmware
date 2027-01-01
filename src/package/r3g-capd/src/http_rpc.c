@@ -173,7 +173,7 @@ static void update_cpu_mem_stats(r3g_ctx_t *ctx) {
         if (d) {
             struct dirent *de;
             while ((de = readdir(d)) != NULL) {
-                if (de->d_name[0] == '.') continue;
+                if (de->d_name[0] == '.' || strncmp(de->d_name, "usb", 3) == 0 || strchr(de->d_name, ':') != NULL) continue;
                 snprintf(path, sizeof(path), "/sys/bus/usb/devices/%s/speed", de->d_name);
                 fp = fopen(path, "r");
                 if (fp) {

@@ -1,8 +1,10 @@
 #!/bin/sh
-# OpenWrt procd hotplug hook: detect 5Gbps USB 3.0 devices causing 2.4GHz EMI on Xiaomi R3G
+# Detect real plugged-in 5Gbps USB 3.0 devices (skip usb* root hubs and interface entries)
 FOUND=0
 for sp in /sys/bus/usb/devices/*/speed; do
 	[ -r "$sp" ] || continue
+	dev=$(basename "$(dirname "$sp")")
+	case "$dev" in usb*|*:*) continue ;; esac
 	val=$(cat "$sp" 2>/dev/null)
 	if [ -n "$val" ] && [ "$val" -ge 5000 ] 2>/dev/null; then
 		FOUND=1

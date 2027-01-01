@@ -8,7 +8,7 @@
 #include <pthread.h>
 #include <time.h>
 
-#define R3G_VERSION            "5.1.2"
+#define R3G_VERSION            "5.1.3"
 #define R3G_SOCK_PATH          "/var/run/r3g-capd.sock"
 #define R3G_LATCH_JSON_PATH    "/tmp/r3g-latches.json"
 #define R3G_HTTP_PORT          8088
