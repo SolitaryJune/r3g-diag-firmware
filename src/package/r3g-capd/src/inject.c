@@ -29,7 +29,7 @@ static int send_raw_frame(r3g_ctx_t *ctx, const uint8_t *frame, size_t len) {
 
 static bool verify_tx_channel_allowed(r3g_ctx_t *ctx, char *err_buf, size_t err_len) {
     if (ctx->channel == 0 || ctx->freq_mhz == 0) {
-        snprintf(err_buf, err_len, "Monitor channel not locked");
+        snprintf(err_buf, err_len, "未锁定监听信道，请先锁定目标 Wi-Fi 信道");
         return false;
     }
     bool is_dfs = false, no_ir = false, disabled = false;
@@ -37,9 +37,8 @@ static bool verify_tx_channel_allowed(r3g_ctx_t *ctx, char *err_buf, size_t err_
         ctx->cur_is_dfs = is_dfs;
         ctx->cur_no_ir  = no_ir;
         if (disabled || no_ir) {
-            snprintf(err_buf, err_len, "TX blocked on ch %u (%uMHz): regulatory %s%s",
-                     ctx->channel, ctx->freq_mhz,
-                     is_dfs ? "DFS/" : "", disabled ? "DISABLED" : "NO_IR");
+            snprintf(err_buf, err_len, "第 %u 信道 (%uMHz) 受雷达/法规限制，禁止主动发包",
+                     ctx->channel, ctx->freq_mhz);
             return false;
         }
     }
@@ -49,11 +48,11 @@ static bool verify_tx_channel_allowed(r3g_ctx_t *ctx, char *err_buf, size_t err_
 int inject_probe_req(r3g_ctx_t *ctx, const uint8_t bssid[6], const char *ssid,
                      uint8_t count, char *err_buf, size_t err_len) {
     if (!bssid || mac_is_zero(bssid) || mac_is_multicast(bssid)) {
-        snprintf(err_buf, err_len, "Probe requires valid unicast BSSID");
+        snprintf(err_buf, err_len, "请输入有效的单播路由器地址（不能用广播/组播地址）");
         return -EINVAL;
     }
     if (atomic_load(&ctx->scanning)) {
-        snprintf(err_buf, err_len, "Cannot inject while channel scan is active");
+        snprintf(err_buf, err_len, "正在扫描信道，请等几秒扫完后再发包");
         return -EBUSY;
     }
     if (!verify_tx_channel_allowed(ctx, err_buf, err_len)) return -EPERM;
@@ -98,7 +97,7 @@ int inject_probe_req(r3g_ctx_t *ctx, const uint8_t bssid[6], const char *ssid,
         buf[seq_off + 1] = (uint8_t)(seq >> 8);
         int rc = send_raw_frame(ctx, buf, pos);
         if (rc < 0) {
-            snprintf(err_buf, err_len, "AF_PACKET TX failed: %s", strerror(-rc));
+            snprintf(err_buf, err_len, "发包失败: %s", strerror(-rc));
             return rc;
         }
         if (i + 1 < count) usleep(10000);
@@ -109,6 +108,7 @@ int inject_probe_req(r3g_ctx_t *ctx, const uint8_t bssid[6], const char *ssid,
 int inject_deauth(r3g_ctx_t *ctx, const uint8_t bssid[6], const uint8_t sta[6],
                   uint16_t target_channel, bool authorized, bool expert_mode,
                   bool *pmf_warn, char *err_buf, size_t err_len) {
+    (void)expert_mode; /* Scan-table whitelist removed: unicast target allowed by default */
     if (pmf_warn) *pmf_warn = false;
 
     /* 1) Hard-block broadcast / multicast / zero MAC */
@@ -116,62 +116,54 @@ int inject_deauth(r3g_ctx_t *ctx, const uint8_t bssid[6], const uint8_t sta[6],
         mac_is_zero(bssid) || mac_is_multicast(bssid) ||
         mac_is_zero(sta)   || mac_is_multicast(sta) ||
         memcmp(bssid, sta, 6) == 0) {
-        snprintf(err_buf, err_len, "Blocked: distinct unicast BSSID & STA required (broadcast/multicast forbidden)");
+        snprintf(err_buf, err_len, "已拦截：必须填写不同的单播路由器地址与设备地址（严禁广播/组播）");
         return -EINVAL;
     }
 
-    /* 2) Explicit authorization required (even in expert mode) */
+    /* 2) Explicit authorization required */
     if (!authorized) {
-        snprintf(err_buf, err_len, "Blocked: ownership/authorization confirmation checkbox required");
+        snprintf(err_buf, err_len, "已拦截：请先勾选“我确认这台设备是我自己的（或已获授权）”");
         return -EPERM;
     }
 
     if (atomic_load(&ctx->scanning)) {
-        snprintf(err_buf, err_len, "Blocked: channel scan in progress");
+        snprintf(err_buf, err_len, "正在扫描信道，请等扫描完成后再触发");
         return -EBUSY;
     }
 
     uint64_t now = mono_ms();
     if (ctx->last_deauth_ms > 0 && now < ctx->last_deauth_ms + 5000ULL) {
-        snprintf(err_buf, err_len, "Rate limited: wait 5s between triggers");
+        snprintf(err_buf, err_len, "操作太频繁，请间隔 5 秒后再试");
         return -EAGAIN;
     }
 
     /* 3) Current monitor channel match */
     if (target_channel > 0 && ctx->channel != target_channel) {
-        snprintf(err_buf, err_len, "Blocked: channel mismatch (mon on ch %u, target ch %u)",
+        snprintf(err_buf, err_len, "信道不一致：当前监听在第 %u 信道，目标在第 %u 信道",
                  ctx->channel, target_channel);
         return -EINVAL;
     }
 
-    bool ap_found = false, sta_found = false;
+    /* Check scan table (if observed) for AP channel mismatch & WPA3/PMF advisory */
+    bool ap_found = false;
     pmf_mode_t ap_pmf = PMF_NONE;
     uint16_t ap_ch = 0;
 
     pthread_mutex_lock(&ctx->tracker.lock);
     for (int i = 0; i < MAX_APS; i++) {
         if (ctx->tracker.aps[i].valid && memcmp(ctx->tracker.aps[i].bssid, bssid, 6) == 0) {
-            ap_found = true; ap_pmf = ctx->tracker.aps[i].pmf; ap_ch = ctx->tracker.aps[i].channel;
-            break;
-        }
-    }
-    for (int i = 0; i < MAX_STAS; i++) {
-        if (ctx->tracker.stas[i].valid &&
-            memcmp(ctx->tracker.stas[i].mac, sta, 6) == 0 &&
-            memcmp(ctx->tracker.stas[i].bssid, bssid, 6) == 0) {
-            sta_found = true;
+            ap_found = true;
+            ap_pmf   = ctx->tracker.aps[i].pmf;
+            ap_ch    = ctx->tracker.aps[i].channel;
             break;
         }
     }
     pthread_mutex_unlock(&ctx->tracker.lock);
 
     if (ap_found && ap_ch > 0 && ctx->channel != ap_ch) {
-        snprintf(err_buf, err_len, "Blocked: mon on ch %u, AP observed on ch %u", ctx->channel, ap_ch);
+        snprintf(err_buf, err_len, "信道不一致：当前在第 %u 信道，但该路由器实际在第 %u 信道",
+                 ctx->channel, ap_ch);
         return -EINVAL;
-    }
-    if (!expert_mode && (!ap_found || !sta_found)) {
-        snprintf(err_buf, err_len, "Blocked: target not in scan whitelist (enable Expert Mode for sleeping STA)");
-        return -EACCES;
     }
 
     /* 4) DFS NO_IR block + WPA3/PMF advisory */
@@ -207,7 +199,7 @@ int inject_deauth(r3g_ctx_t *ctx, const uint8_t bssid[6], const uint8_t sta[6],
         m1[23] = m2[23] = (uint8_t)(seq >> 8);
         int rc = send_raw_frame(ctx, f_ap2sta, sizeof(f_ap2sta));
         if (rc < 0) {
-            snprintf(err_buf, err_len, "TX failed: %s", strerror(-rc));
+            snprintf(err_buf, err_len, "发包失败: %s", strerror(-rc));
             return rc;
         }
         (void)send_raw_frame(ctx, f_sta2ap, sizeof(f_sta2ap));

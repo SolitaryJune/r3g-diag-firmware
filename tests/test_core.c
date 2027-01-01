@@ -167,7 +167,7 @@ static void test_ieee80211_and_inject(void) {
     assert(inject_deauth(&ctx, bssid, mcast, 36, true, true, &pmf_w, err, sizeof(err)) == -EINVAL);
     assert(inject_deauth(&ctx, bssid, sta,   36, false, true, &pmf_w, err, sizeof(err)) == -EPERM);
     assert(inject_deauth(&ctx, bssid, sta,   40, true, true, &pmf_w, err, sizeof(err)) == -EINVAL);
-    assert(inject_deauth(&ctx, bssid, sta,   36, true, false, &pmf_w, err, sizeof(err)) == -EACCES);
+    assert(inject_deauth(&ctx, bssid, sta,   36, true, false, &pmf_w, err, sizeof(err)) == -ENODEV); assert(pmf_w == true);
 
     /* Test EAPOL M1 x3 storm auto-latch + STA LAA random MAC + RSSI sudden drop */
     uint8_t eapol_m1[14 + 26 + 8 + 16];

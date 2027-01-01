@@ -63,7 +63,7 @@ summary{cursor:pointer;color:var(--muted);font-size:12px}
 <header>
   <h1>
     <span>小米 R3G Wi-Fi 故障诊断仪</span>
-    <span class="pill info">V5.1.1</span>
+    <span class="pill info">V5.1.2</span>
     <span id="hdrCap" class="pill">连接中...</span>
     <span id="hdrTopo" class="pill">正在查 5G Wi-Fi</span>
   </h1>
@@ -256,7 +256,6 @@ summary{cursor:pointer;color:var(--muted);font-size:12px}
       </div>
       <div class="row">
         <label class="chk"><input type="checkbox" id="chkAuth" onchange="updateDeauthHint()">我确认这台设备是我自己的（或已获授权）</label>
-        <label class="chk"><input type="checkbox" id="chkExpert">允许手动填地址（设备刚休眠没扫到时勾选）</label>
       </div>
       <div class="row">
         <button id="btnDeauth" class="danger" disabled onclick="doDeauth()">触发重连，并自动录下接下来 15 秒过程</button>
@@ -651,7 +650,7 @@ async function doDeauth() {
     sta: document.getElementById('dSta').value.trim(),
     channel: parseInt(document.getElementById('dCh').value || '0', 10),
     authorized: document.getElementById('chkAuth').checked,
-    expert: document.getElementById('chkExpert').checked
+    expert: true
   });
   if (r.ok) {
     toast(r.pmf_warning
