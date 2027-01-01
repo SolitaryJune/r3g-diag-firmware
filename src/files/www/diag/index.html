@@ -63,7 +63,7 @@ summary{cursor:pointer;color:var(--muted);font-size:12px}
 <header>
   <h1>
     <span>小米 R3G Wi-Fi 故障诊断仪</span>
-    <span class="pill info">V5.1.4</span>
+    <span class="pill info">V5.1.5</span>
     <span id="hdrCap" class="pill">连接中...</span>
     <span id="hdrTopo" class="pill">正在查 5G Wi-Fi</span>
   </h1>
@@ -670,20 +670,25 @@ async function doProbe() {
 }
 
 async function doDeauth() {
-  const r = await ubus('r3g.diag', 'trigger_deauth', {
-    bssid: document.getElementById('dBssid').value.trim(),
-    sta: document.getElementById('dSta').value.trim(),
-    channel: parseInt(document.getElementById('dCh').value || '0', 10),
-    authorized: document.getElementById('chkAuth').checked,
-    expert: true
-  });
-  if (r.ok) {
-    toast(r.pmf_warning
-      ? '重连包已发（⚠ 对方开了 WPA3 防踢保护，手机可能会无视）'
-      : '已发送 3 组重连包，黑匣子正在自动录下接下来 15 秒的完整连网过程！');
-    setTimeout(pollLatches, 1500);
-  } else {
-    toast(r.error || '操作被安全规则拦截', true);
+  try {
+    toast('正在发送 3 组重连包...');
+    const r = await ubus('r3g.diag', 'trigger_deauth', {
+      bssid: document.getElementById('dBssid').value.trim(),
+      sta: document.getElementById('dSta').value.trim(),
+      channel: parseInt(document.getElementById('dCh').value || '0', 10),
+      authorized: document.getElementById('chkAuth').checked,
+      expert: true
+    });
+    if (r.ok) {
+      toast(r.pmf_warning
+        ? '重连包已发（⚠ 对方开了 WPA3 防踢保护，手机可能会无视）'
+        : '已发送 3 组重连包，黑匣子正在自动录下接下来 15 秒的完整连网过程！');
+      setTimeout(pollLatches, 1500);
+    } else {
+      toast(r.error || '操作被安全规则拦截', true);
+    }
+  } catch (e) {
+    toast('请求失败：' + (e.message || '请检查是否连着 R3G 热点'), true);
   }
 }
 
