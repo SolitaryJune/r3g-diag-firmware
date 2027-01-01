@@ -1,0 +1,12 @@
+#!/bin/sh
+[ "${ACTION}" = "released" ] || exit 0
+. /lib/functions.sh
+logger -t r3g-reset "Reset button pressed for ${SEEN}s"
+
+if [ "$SEEN" -ge 1 ] && [ "$SEEN" -le 4 ]; then
+	/usr/libexec/r3g-safe-reset.sh &
+elif [ "$SEEN" -ge 10 ]; then
+	logger -t r3g-reset "Long press >=10s: executing factory reset"
+	jffs2reset -y && reboot &
+fi
+return 0

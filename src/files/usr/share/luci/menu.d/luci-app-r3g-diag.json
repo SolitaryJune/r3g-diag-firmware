@@ -1,0 +1,13 @@
+{
+	"admin/r3g_diag": {
+		"title": "R3G 无线诊断",
+		"order": 15,
+		"action": {
+			"type": "view",
+			"path": "r3g/diag"
+		},
+		"depends": {
+			"acl": [ "luci-app-r3g-diag" ]
+		}
+	}
+}

@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小米 R3G 无线诊断仪 · V5.1</title>
+<style>
+:root{--bg:#0b1120;--card:#111a2e;--border:#24324d;--text:#e2e8f0;--muted:#94a3b8;--cyan:#38bdf8;--green:#22c55e;--amber:#f59e0b;--red:#ef4444;--violet:#a78bfa}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:13px;line-height:1.45}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 18px;background:#0f172a;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10}
+h1{margin:0;font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px}
+.pill{padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid var(--border);background:#1e293b}
+.pill.ok{color:var(--green);border-color:#14532d;background:#052e16}
+.pill.warn{color:var(--amber);border-color:#78350f;background:#451a03}
+.pill.err{color:var(--red);border-color:#7f1d1d;background:#450a0a}
+.pill.info{color:var(--cyan);border-color:#0c4a6e;background:#082f49}
+main{max-width:1360px;margin:0 auto;padding:14px;display:grid;gap:14px}
+.banner{padding:10px 14px;border-radius:8px;display:none;align-items:center;justify-content:space-between;gap:10px;font-weight:600}
+.banner.err{background:#450a0a;border:1px solid var(--red);color:#fecaca}
+.banner.warn{background:#451a03;border:1px solid var(--amber);color:#fde68a}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px}
+.two{display:grid;grid-template-columns:1.15fr 1fr;gap:14px}
+@media(max-width:960px){.two{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px}
+.card h2{margin:0 0 10px;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#f8fafc}
+.stat-label{font-size:11px;color:var(--muted)}
+.stat-val{font-size:20px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row+.row{margin-top:10px}
+select,input[type=text],input[type=number],input[type=password]{background:#0b1222;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 9px;font-size:12px}
+button{background:#1e293b;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 11px;font-size:12px;font-weight:600;cursor:pointer;transition:.15s}
+button:hover{border-color:var(--cyan)}
+button.primary{background:#0284c7;border-color:#0369a1;color:#fff}
+button.primary:hover{background:#0369a1}
+button.good{background:#15803d;border-color:#166534;color:#fff}
+button.danger{background:#b91c1c;border-color:#991b1b;color:#fff}
+button.amber{background:#b45309;border-color:#92400e;color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:6px 7px;border-bottom:1px solid #1e293b;text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:600;font-size:11px}
+tbody tr:hover{background:#172238}
+.scroll{overflow:auto;max-height:300px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.bar{height:8px;border-radius:99px;background:#1e293b;overflow:hidden;display:flex;margin-top:6px}
+.bar-ring{background:var(--cyan)}
+.bar-latch{background:var(--amber)}
+code.cmd{display:block;padding:8px 10px;background:#070d1a;border:1px solid var(--border);border-radius:6px;font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#7dd3fc;overflow-x:auto;user-select:all}
+.chk{display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none}
+.modal{position:fixed;inset:0;background:rgba(2,6,23,.82);display:flex;align-items:center;justify-content:center;z-index:50}
+.modal-box{width:340px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px}
+.toast{position:fixed;right:16px;bottom:16px;background:#1e293b;border:1px solid var(--cyan);padding:9px 14px;border-radius:8px;display:none;z-index:60;max-width:420px}
+</style>
+</head>
+<body>
+<header>
+  <h1>
+    <span>小米 R3G 无线诊断仪</span>
+    <span class="pill info">V5.1 Final</span>
+    <span id="hdrCap" class="pill">连接中...</span>
+    <span id="hdrTopo" class="pill">5G 监听</span>
+  </h1>
+  <div class="row">
+    <a href="/cgi-bin/luci/admin/system/flash" target="_blank" style="color:var(--cyan);text-decoration:none;font-size:12px">LuCI 升级/网口 ↗</a>
+    <button class="amber" onclick="doSnapshot()">拍 30s 快照</button>
+    <button class="danger" onclick="doSafeReset()">防失联复位</button>
+  </div>
+</header>
+
+<main>
+  <div id="usbBanner" class="banner err">
+    <span>⚠ USB 3.0 5Gbps 射频干扰警告：监听 2.4GHz 时检测到 USB 3.0 高速设备，将显著劣化底噪与丢包，请拔出 USB3 设备！</span>
+  </div>
+  <div id="dfsBanner" class="banner warn">
+    <span>ℹ 当前 5GHz 信道受 DFS / NO_IR 监管限制：被动抓包与黑匣子正常，主动发包激励（Probe/Deauth）已由内核监管状态自动禁止。</span>
+  </div>
+
+  <div class="grid">
+    <div class="card"><div class="stat-label">监听信道 / 频宽</div><div class="stat-val" id="mChan">--</div><div class="stat-label" id="mFreq">-- MHz</div></div>
+    <div class="card"><div class="stat-label">抓包速率 / 吞吐</div><div class="stat-val" id="mPps">0 pps</div><div class="stat-label" id="mMbps">0.00 Mbps</div></div>
+    <div class="card"><div class="stat-label">CCA 信道繁忙 / 底噪</div><div class="stat-val" id="mBusy">0%</div><div class="stat-label" id="mNoise">-95 dBm</div></div>
+    <div class="card"><div class="stat-label">丢包 (tp_drops / rx)</div><div class="stat-val" id="mDrops">0 / 0</div><div class="stat-label" id="mStrm">流客户端: 0 (跳帧 0)</div></div>
+    <div class="card"><div class="stat-label">双核负载 (Core0 / Core1)</div><div class="stat-val" id="mCpu">0% / 0%</div><div class="stat-label" id="mCpuMode">CPU2+CPU3 共享 L1</div></div>
+    <div class="card">
+      <div class="stat-label">96MB 零拷贝 Slab 池</div>
+      <div class="stat-val" id="mSlab">0 / 0 MB</div>
+      <div class="bar"><div id="bRing" class="bar-ring" style="width:0%"></div><div id="bLatch" class="bar-latch" style="width:0%"></div></div>
+      <div class="stat-label" id="mMem">可用内存: -- MB</div>
+    </div>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <h2><span>1. 采集引擎与内核 cBPF 控制</span><span class="pill info" id="mModePill">diag</span></h2>
+      <div class="row">
+        <label>cBPF 模式:</label>
+        <select id="selMode">
+          <option value="diag">diag · 诊断精华（Mgmt+EAPOL，极低内存）</option>
+          <option value="header">header · 极速空口头（加密帧截 96B，追踪 RSSI）</option>
+          <option value="snap256">snap256 · 头部透视（全帧 256B）</option>
+          <option value="full">full · 全量原始帧（建议千兆 LAN 直连）</option>
+        </select>
+        <label class="chk"><input type="checkbox" id="chkCtrl">含控制帧 (MT76 L1)</label>
+        <label class="chk"><input type="checkbox" id="chkFcs">含坏帧 FCS</label>
+      </div>
+      <div class="row">
+        <label>信道:</label>
+        <input type="number" id="inCh" value="36" min="1" max="165" style="width:74px">
+        <label>频宽:</label>
+        <select id="selBw" onchange="updateBwNote()">
+          <option value="20">20MHz（最高灵敏度）</option>
+          <option value="40">40MHz（-3dB 灵敏度）</option>
+          <option value="80">80MHz（-6dB，仅 5G）</option>
+        </select>
+        <button class="good" onclick="doCapStart(false)">应用 / 开始录制</button>
+        <button onclick="doCapStop()">停止</button>
+        <button onclick="doCapStart(true)">清空环并重录</button>
+      </div>
+      <div id="bwNote" class="stat-label" style="margin-top:6px">MT7603E/MT7612E 物理边界：不解调 Wi-Fi 6/7 高速业务帧，100% 稳定捕获所有 Wi-Fi 4/5/6/7 管理帧与未加密 EAPOL。</div>
+      <div class="row" style="margin-top:10px">
+        <code class="cmd" id="wsCmd" style="flex:1">curl -sN http://192.168.77.1:8088/live.pcap | wireshark -k -i -</code>
+        <button onclick="copyWs()">复制实时流命令</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span>2. 射频拓扑与双核调度</span><span class="pill" id="mLanPill">LAN --</span></h2>
+      <div class="row">
+        <button id="btn5g" onclick="switchTopo('5g_mon')">无线 · 监听 5G（2.4G 管理）</button>
+        <button id="btn24g" onclick="switchTopo('24g_mon')">无线 · 监听 2.4G（5G 管理）</button>
+        <button id="btnWired" onclick="switchTopo('wired_5g')">有线实验室（静音关热点）</button>
+      </div>
+      <div class="row">
+        <label>采集线程调度:</label>
+        <select id="selCpuMode" onchange="setCpuMode()">
+          <option value="default">默认：CPU2 (IRQ) + CPU3 (采集) · Core1 共享 L1</option>
+          <option value="dualcore">极限：CPU2 (IRQ) + CPU1 (采集) · 双物理核并行</option>
+        </select>
+      </div>
+      <div class="row">
+        <label>被动跳频扫描 (150ms/ch):</label>
+        <button class="primary" onclick="startScan(50)">扫 5G (~3.6s)</button>
+        <button class="primary" onclick="startScan(24)">扫 2.4G (~2.0s)</button>
+        <span id="scanState" class="stat-label">就绪</span>
+      </div>
+      <div class="stat-label" style="margin-top:8px">
+        防失联：前端 + 后端双重拦截误切管理频段；路由器 Reset 短按 1–4s 恢复默认热点（长按 ≥10s 才出厂重置）。
+      </div>
+    </div>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <h2><span>3A. 被动扫描 AP 列表（点击一键锁信道 + 设目标）</span><span class="pill" id="apCount">0 AP</span></h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>SSID</th><th>BSSID</th><th>Ch/BW</th><th>RSSI</th><th>安全 / PMF</th><th>BSS Load</th><th>操作</th></tr></thead>
+          <tbody id="apTbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <h2><span>3B. 活跃终端 STA 列表（含加密帧发现）</span><span class="pill" id="staCount">0 STA</span></h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>STA MAC</th><th>关联 BSSID</th><th>RSSI</th><th>帧数</th><th>操作</th></tr></thead>
+          <tbody id="staTbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <h2><span>4. 被动事件自动锁存 (Auto-Latch · 零拷贝 [T-20s, T+10s])</span>
+        <span class="row"><button onclick="clearLatches(0,true)">清除未钉选</button></span>
+      </h2>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="chkLatchEn" checked onchange="saveLatchCfg()">启用自动锁存</label>
+        <label class="chk"><input type="checkbox" id="chkBenign" checked onchange="saveLatchCfg()">忽略良性离网 (Reason 3/8)</label>
+        <label class="chk"><input type="checkbox" id="chkFltTgt" onchange="saveLatchCfg()">仅锁存选定目标</label>
+      </div>
+      <div class="row">
+        <input type="text" id="lBssid" placeholder="关注 BSSID (可选)" class="mono" style="width:155px">
+        <input type="text" id="lSta" placeholder="关注 STA MAC (可选)" class="mono" style="width:155px">
+        <button onclick="saveLatchCfg()">保存过滤目标</button>
+      </div>
+      <div class="scroll" style="margin-top:10px">
+        <table>
+          <thead><tr><th>#</th><th>时间</th><th>事件摘要</th><th>Ch</th><th>大小</th><th>操作</th></tr></thead>
+          <tbody id="latchTbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span>5. 受控主动发包激励 (AF_PACKET + Radiotap TX)</span><span class="pill warn">四重硬校验</span></h2>
+      <div class="row">
+        <strong style="color:var(--cyan)">定向 Probe Req</strong>
+        <input type="text" id="pBssid" placeholder="目标单播 BSSID" class="mono" style="width:150px">
+        <input type="text" id="pSsid" placeholder="隐藏 SSID (可选)" style="width:130px">
+        <input type="number" id="pCnt" value="3" min="1" max="5" style="width:55px">
+        <button class="primary" onclick="doProbe()">发送 Probe</button>
+        <span id="probeRtt" class="stat-label">RTT: --</span>
+      </div>
+      <hr style="border:0;border-top:1px solid var(--border);margin:12px 0">
+      <div class="row">
+        <strong style="color:var(--amber)">受控 Deauth 复现重连</strong>
+        <span id="deauthChBadge" class="pill">信道校验: --</span>
+        <span id="deauthPmfBadge" class="pill" style="display:none"></span>
+      </div>
+      <div class="row">
+        <input type="text" id="dBssid" placeholder="精确 BSSID" class="mono" style="width:155px" oninput="updateDeauthHint()">
+        <input type="text" id="dSta" placeholder="精确 STA MAC" class="mono" style="width:155px" oninput="updateDeauthHint()">
+        <input type="number" id="dCh" placeholder="目标信道" style="width:82px" oninput="updateDeauthHint()">
+      </div>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="chkAuth" onchange="updateDeauthHint()">我确认拥有该测试终端 / 已获明确授权</label>
+        <label class="chk"><input type="checkbox" id="chkExpert">专家模式（允许手工填入休眠/未扫描 STA）</label>
+      </div>
+      <div class="row">
+        <button id="btnDeauth" class="danger" disabled onclick="doDeauth()">发送 3 组双向 Deauth 并追踪 15s 重连</button>
+      </div>
+      <div class="stat-label" style="margin-top:6px">
+        后端硬拦截：广播/组播 MAC (mac[0]&amp;0x01) · 未授权勾选 · 信道不匹配 · DFS NO_IR 信道；目标启用 WPA3/PMF-Required 时显式提示。
+      </div>
+    </div>
+  </div>
+</main>
+
+<div id="loginModal" class="modal" style="display:none">
+  <div class="modal-box">
+    <h2 style="margin:0 0 10px">登录小米 R3G 诊断仪</h2>
+    <div class="stat-label" style="margin-bottom:10px">通过 OpenWrt 原生 /ubus ACL 认证（默认 root / admin）</div>
+    <div class="row"><input type="text" id="lgUser" value="root" style="width:100%"></div>
+    <div class="row"><input type="password" id="lgPass" value="admin" placeholder="密码" style="width:100%" onkeydown="if(event.key==='Enter')doLogin()"></div>
+    <div class="row"><button class="primary" style="width:100%" onclick="doLogin()">登录</button></div>
+    <div id="lgErr" class="stat-label" style="color:var(--red);margin-top:8px"></div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+let SID = localStorage.getItem('r3g_ubus_sid') || '';
+let RPC_ID = 1, LAST_STATUS = null, LAST_APS = [], TIME_SYNCED = false;
+const HOST = location.hostname || '192.168.77.1';
+
+function toast(msg, isErr) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.borderColor = isErr ? 'var(--red)' : 'var(--cyan)';
+  el.style.display = 'block';
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => el.style.display = 'none', 3600);
+}
+
+async function ubus(obj, method, params = {}) {
+  const sid = (obj === 'session' && method === 'login')
+    ? '00000000000000000000000000000000'
+    : (SID || '00000000000000000000000000000000');
+  const r = await fetch('/ubus', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: RPC_ID++, method: 'call', params: [sid, obj, method, params] })
+  });
+  const d = await r.json();
+  if (d.error) {
+    if (d.error.code === -32002) { showLogin(); throw new Error('auth'); }
+    throw new Error(d.error.message || 'ubus error');
+  }
+  const res = d.result || [];
+  if (res[0] === 6) { showLogin(); throw new Error('auth'); }
+  return res[1] || {};
+}
+
+function showLogin() { document.getElementById('loginModal').style.display = 'flex'; }
+function hideLogin() { document.getElementById('loginModal').style.display = 'none'; }
+
+async function doLogin() {
+  try {
+    const res = await ubus('session', 'login', {
+      username: document.getElementById('lgUser').value,
+      password: document.getElementById('lgPass').value
+    });
+    if (!res.ubus_rpc_session) throw new Error('用户名或密码错误');
+    SID = res.ubus_rpc_session;
+    localStorage.setItem('r3g_ubus_sid', SID);
+    document.getElementById('lgErr').textContent = '';
+    hideLogin();
+    refreshAll();
+  } catch (e) {
+    document.getElementById('lgErr').textContent = e.message || '登录失败';
+  }
+}
+
+function fmtBytes(b) {
+  if (b >= 1048576) return (b / 1048576).toFixed(2) + ' MB';
+  if (b >= 1024) return (b / 1024).toFixed(1) + ' KB';
+  return b + ' B';
+}
+function fmtTs(ts) {
+  if (!ts) return '--';
+  return new Date(ts * 1000).toLocaleTimeString();
+}
+function esc(s) {
+  const m = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return String(s || '').replace(/[&<>"']/g, c => m[c]);
+}
+
+async function pollStatus() {
+  try {
+    const s = await ubus('r3g.diag', 'status');
+    LAST_STATUS = s;
+    const port = s.http_port || 8088;
+    document.getElementById('wsCmd').textContent = `curl -sN http://${HOST}:${port}/live.pcap | wireshark -k -i -`;
+
+    if (!TIME_SYNCED && s.epoch) {
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (Math.abs(nowSec - s.epoch) > 30) {
+        await ubus('r3g.diag', 'sys_sync_time', { epoch: nowSec });
+        toast('已自动将 Mac 浏览器 UTC 时间同步至 R3G');
+      }
+      TIME_SYNCED = true;
+    }
+
+    const hc = document.getElementById('hdrCap');
+    if (s.scanning) { hc.textContent = '跳频扫描中...'; hc.className = 'pill info'; }
+    else if (s.capturing) { hc.textContent = '黑匣子录制中'; hc.className = 'pill ok'; }
+    else { hc.textContent = '已停止'; hc.className = 'pill'; }
+
+    const topoMap = { '5g_mon': '无线 · 监听 5G', '24g_mon': '无线 · 监听 2.4G', 'wired_5g': '有线实验室 (5G)' };
+    document.getElementById('hdrTopo').textContent = topoMap[s.topology] || s.topology;
+    document.getElementById('mLanPill').textContent = s.lan_up ? '千兆 LAN 已连' : 'LAN 未插线';
+    document.getElementById('mLanPill').className = 'pill ' + (s.lan_up ? 'ok' : '');
+
+    document.getElementById('usbBanner').style.display = s.usb3_warn ? 'flex' : 'none';
+    document.getElementById('dfsBanner').style.display = (s.is_dfs || s.no_ir) ? 'flex' : 'none';
+
+    document.getElementById('mChan').textContent = `CH ${s.channel || '--'} / ${s.bw || 20}MHz`;
+    document.getElementById('mFreq').textContent = `${s.freq || '--'} MHz${s.is_dfs ? ' · DFS' : ''}${s.no_ir ? ' · NO_IR' : ''}`;
+    document.getElementById('mPps').textContent = `${s.pps || 0} pps`;
+    document.getElementById('mMbps').textContent = `${((s.bps || 0) / 1e6).toFixed(2)} Mbps`;
+    document.getElementById('mBusy').textContent = `${s.chan_busy || 0}%`;
+    document.getElementById('mNoise').textContent = `${s.noise || -95} dBm`;
+    document.getElementById('mDrops').textContent = `${s.tp_drops || 0} / ${s.rx_dropped || 0}`;
+    document.getElementById('mStrm').textContent = `流客户端: ${s.active_streams || 0} (跳帧 ${s.stream_drops || 0})`;
+    document.getElementById('mCpu').textContent = `${s.cpu0 || 0}% / ${s.cpu1 || 0}%`;
+    document.getElementById('mCpuMode').textContent = s.cpu_mode === 'dualcore' ? 'CPU2+CPU1 双物理核并行' : 'CPU2+CPU3 共享 L1';
+    document.getElementById('mModePill').textContent = s.mode || 'diag';
+
+    const rMb = s.ring_mb || 0, lMb = s.latch_mb || 0;
+    document.getElementById('mSlab').textContent = `环 ${rMb.toFixed(1)} / 锁 ${lMb.toFixed(1)} MB`;
+    document.getElementById('bRing').style.width = Math.min(100, (rMb / 96) * 100) + '%';
+    document.getElementById('bLatch').style.width = Math.min(100, (lMb / 96) * 100) + '%';
+    document.getElementById('mMem').textContent = `可用内存: ${Math.round((s.mem_avail_kb || 0) / 1024)} / ${Math.round((s.mem_total_kb || 0) / 1024)} MB`;
+
+    if (s.last_probe_rtt_us >= 0) {
+      document.getElementById('probeRtt').textContent = `RTT: ${(s.last_probe_rtt_us / 1000).toFixed(2)} ms (${s.last_probe_rtt_us} μs)`;
+    }
+    updateDeauthHint();
+  } catch (e) {}
+}
+
+async function pollScan() {
+  try {
+    const r = await ubus('r3g.diag', 'radio_scan_results');
+    const aps = (r.aps || []).sort((a, b) => b.rssi - a.rssi);
+    const stas = (r.stas || []).sort((a, b) => b.pkts - a.pkts);
+    LAST_APS = aps;
+    document.getElementById('apCount').textContent = `${aps.length} AP`;
+    document.getElementById('staCount').textContent = `${stas.length} STA`;
+    document.getElementById('scanState').textContent = r.scanning ? '正在跳频采集...' : `已发现 ${aps.length} AP / ${stas.length} STA`;
+
+    document.getElementById('apTbody').innerHTML = aps.map(a => {
+      const pmfCls = a.pmf === 'required' ? 'err' : (a.pmf === 'optional' ? 'warn' : '');
+      const ssid = a.hidden ? '<i style="color:var(--amber)">[隐藏 SSID]</i>' : esc(a.ssid);
+      return `<tr>
+        <td>${ssid}</td>
+        <td class="mono">${esc(a.bssid)}</td>
+        <td>${a.channel}/${a.bw}M${a.dfs ? ' <span class="pill warn">DFS</span>' : ''}</td>
+        <td>${a.rssi} dBm</td>
+        <td>${esc(a.sec)} <span class="pill ${pmfCls}">PMF:${esc(a.pmf)}</span></td>
+        <td>${a.sta_cnt} STA / ${a.util}%</td>
+        <td><button onclick="selectAp('${esc(a.bssid)}',${a.channel},${a.bw})">锁定</button></td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="7" style="color:var(--muted)">点击上方“扫 5G / 扫 2.4G”开始被动扫描</td></tr>';
+
+    document.getElementById('staTbody').innerHTML = stas.map(st => `<tr>
+      <td class="mono">${esc(st.mac)}${st.random ? ' <span class="pill info">随机</span>' : ''}</td>
+      <td class="mono">${esc(st.bssid)}</td>
+      <td>${st.rssi || '--'} dBm</td>
+      <td>${st.pkts}</td>
+      <td><button onclick="selectSta('${esc(st.bssid)}','${esc(st.mac)}')">设为目标</button></td>
+    </tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted)">暂无活跃终端</td></tr>';
+  } catch (e) {}
+}
+
+async function pollLatches() {
+  try {
+    const r = await ubus('r3g.diag', 'latch_list');
+    const port = (LAST_STATUS && LAST_STATUS.http_port) || 8088;
+    const list = (r.latches || []).sort((a, b) => b.id - a.id);
+    document.getElementById('latchTbody').innerHTML = list.map(l => `<tr>
+      <td>#${l.id}${l.pinned ? ' 📌' : ''}</td>
+      <td>${fmtTs(l.ts)}</td>
+      <td title="${esc(l.bssid)} / ${esc(l.sta)}">${esc(l.summary)}${l.pending ? ' <span class="pill info">录制后10s...</span>' : ''}</td>
+      <td>${l.channel}/${l.bw}M</td>
+      <td>${fmtBytes(l.bytes)} (${l.pkts}p)</td>
+      <td>
+        ${l.pending ? '' : `<a href="http://${HOST}:${port}/latch/${l.id}.pcap" style="color:var(--cyan);margin-right:6px">下载 .pcap</a>`}
+        <button onclick="pinLatch(${l.id},${!l.pinned})">${l.pinned ? '解钉' : '钉选'}</button>
+        <button onclick="clearLatches(${l.id},false)">删</button>
+      </td>
+    </tr>`).join('') || '<tr><td colspan="6" style="color:var(--muted)">暂无锁存事件（命中异常自动冻结 [T-20s, T+10s]）</td></tr>';
+  } catch (e) {}
+}
+
+function selectAp(bssid, ch, bw) {
+  document.getElementById('inCh').value = ch;
+  document.getElementById('selBw').value = bw;
+  document.getElementById('lBssid').value = bssid;
+  document.getElementById('pBssid').value = bssid;
+  document.getElementById('dBssid').value = bssid;
+  document.getElementById('dCh').value = ch;
+  ubus('r3g.diag', 'radio_lock_channel', { channel: ch, bw }).then(r => {
+    toast(r.ok ? `已锁定信道 CH ${ch} (${bw}MHz)` : (r.error || '锁信道失败'), !r.ok);
+    pollStatus();
+  });
+}
+
+function selectSta(bssid, mac) {
+  document.getElementById('lBssid').value = bssid;
+  document.getElementById('lSta').value = mac;
+  document.getElementById('dBssid').value = bssid;
+  document.getElementById('dSta').value = mac;
+  const ap = LAST_APS.find(a => a.bssid === bssid);
+  if (ap) document.getElementById('dCh').value = ap.channel;
+  updateDeauthHint();
+  toast(`已填充目标 STA ${mac}`);
+}
+
+function updateBwNote() {
+  const bw = document.getElementById('selBw').value;
+  document.getElementById('bwNote').textContent = bw === '20'
+    ? '20MHz 默认模式：保留最高接收灵敏度与完整 Radiotap。'
+    : `${bw}MHz 宽频模式：已自动换算 control_freq + center_freq1，接收灵敏度将下降约 ${bw === '40' ? '3' : '6'}dB。`;
+}
+
+function updateDeauthHint() {
+  const auth = document.getElementById('chkAuth').checked;
+  const bssid = document.getElementById('dBssid').value.trim().toLowerCase();
+  const ch = parseInt(document.getElementById('dCh').value || '0', 10);
+  const curCh = LAST_STATUS ? LAST_STATUS.channel : 0;
+  const chMatch = (!ch || ch === curCh);
+  const b = document.getElementById('deauthChBadge');
+  b.textContent = chMatch ? `信道匹配 (CH ${curCh})` : `信道不匹配 (当前 CH ${curCh} ≠ ${ch})`;
+  b.className = 'pill ' + (chMatch ? 'ok' : 'err');
+
+  const pmfEl = document.getElementById('deauthPmfBadge');
+  const ap = LAST_APS.find(a => a.bssid === bssid);
+  if (ap && ap.pmf === 'required') {
+    pmfEl.style.display = 'inline-block';
+    pmfEl.className = 'pill err';
+    pmfEl.textContent = '⚠ WPA3 / PMF-Required：未加密 Deauth 将被终端忽略';
+  } else if (ap && ap.pmf === 'optional') {
+    pmfEl.style.display = 'inline-block';
+    pmfEl.className = 'pill warn';
+    pmfEl.textContent = 'PMF-Optional（现代终端可能忽略未加密 Deauth）';
+  } else {
+    pmfEl.style.display = 'none';
+  }
+  document.getElementById('btnDeauth').disabled = !auth || !chMatch || (LAST_STATUS && LAST_STATUS.no_ir);
+}
+
+async function doCapStart(resetRing) {
+  const r = await ubus('r3g.diag', 'capture_start', {
+    mode: document.getElementById('selMode').value,
+    channel: parseInt(document.getElementById('inCh').value || '0', 10),
+    bw: parseInt(document.getElementById('selBw').value, 10),
+    include_ctrl: document.getElementById('chkCtrl').checked,
+    include_fcsfail: document.getElementById('chkFcs').checked,
+    reset_ring: resetRing
+  });
+  toast(r.ok ? '采集引擎已更新' : (r.error || '操作失败'), !r.ok);
+  pollStatus();
+}
+
+async function doCapStop() {
+  await ubus('r3g.diag', 'capture_stop');
+  toast('已停止录制');
+  pollStatus();
+}
+
+async function startScan(band) {
+  if (LAST_STATUS) {
+    if (LAST_STATUS.mon_radio === 'radio1' && band === 24) {
+      toast('前端防失联拦截：2.4G 是当前管理热点，请先切换拓扑至“监听 2.4G”', true); return;
+    }
+    if (LAST_STATUS.mon_radio === 'radio0' && band === 50) {
+      toast('前端防失联拦截：5G 是当前管理热点，请先切换拓扑至“监听 5G”', true); return;
+    }
+  }
+  const r = await ubus('r3g.diag', 'radio_scan', { band });
+  toast(r.ok ? `开始 ${band === 24 ? '2.4G (~2s)' : '5G (~3.6s)'} 被动跳频扫描...` : (r.error || '扫描失败'), !r.ok);
+  setTimeout(pollScan, 2500);
+  setTimeout(pollScan, 4200);
+}
+
+async function switchTopo(topo) {
+  if (!confirm(`确认切换拓扑为 ${topo}？（无线热点将短暂重连并自动重绑 PCIe IRQ）`)) return;
+  const r = await ubus('r3g.diag', 'ap_switch_band', { topology: topo });
+  toast(r.ok ? '拓扑切换指令已下发，约 3 秒后生效' : (r.error || '切换失败'), !r.ok);
+}
+
+async function setCpuMode() {
+  const mode = document.getElementById('selCpuMode').value;
+  const r = await ubus('r3g.diag', 'cpu_mode', { mode });
+  toast(r.ok ? `采集线程已切换至 ${mode}` : '切换失败', !r.ok);
+  pollStatus();
+}
+
+async function doSnapshot() {
+  const r = await ubus('r3g.diag', 'latch_snapshot', { sec: 30 });
+  toast(r.ok ? `已零拷贝冻结过去 30s 快照 (#${r.id})` : '快照失败', !r.ok);
+  pollLatches();
+}
+
+async function pinLatch(id, pin) {
+  const r = await ubus('r3g.diag', 'latch_pin', { id, pin });
+  toast(r.ok ? (pin ? `已钉选 #${id}` : `已解除钉选 #${id}`) : '最多钉选 2 个重要锁存', !r.ok);
+  pollLatches();
+}
+
+async function clearLatches(id, all) {
+  await ubus('r3g.diag', 'latch_clear', { id, all });
+  toast(all ? '已清理所有未钉选锁存' : `已删除 #${id}`);
+  pollLatches();
+}
+
+async function saveLatchCfg() {
+  await ubus('r3g.diag', 'latch_config', {
+    enabled: document.getElementById('chkLatchEn').checked,
+    ignore_benign: document.getElementById('chkBenign').checked,
+    filter_target: document.getElementById('chkFltTgt').checked,
+    bssid: document.getElementById('lBssid').value.trim(),
+    sta: document.getElementById('lSta').value.trim()
+  });
+  toast('自动锁存策略已更新');
+}
+
+async function doProbe() {
+  const r = await ubus('r3g.diag', 'trigger_probe', {
+    bssid: document.getElementById('pBssid').value.trim(),
+    ssid: document.getElementById('pSsid').value.trim(),
+    count: parseInt(document.getElementById('pCnt').value || '3', 10)
+  });
+  toast(r.ok ? '定向 Probe 已发送，正在测量 RTT' : (r.error || '发送失败'), !r.ok);
+  setTimeout(pollStatus, 600);
+}
+
+async function doDeauth() {
+  const r = await ubus('r3g.diag', 'trigger_deauth', {
+    bssid: document.getElementById('dBssid').value.trim(),
+    sta: document.getElementById('dSta').value.trim(),
+    channel: parseInt(document.getElementById('dCh').value || '0', 10),
+    authorized: document.getElementById('chkAuth').checked,
+    expert: document.getElementById('chkExpert').checked
+  });
+  if (r.ok) {
+    toast(r.pmf_warning
+      ? '已发送 3 组 Deauth（⚠ 目标启用 WPA3/PMF-Required，终端可能忽略）'
+      : '已发送 3 组双向 Deauth，自动开启 15s 重连追踪锁存！');
+    setTimeout(pollLatches, 1500);
+  } else {
+    toast(r.error || 'Deauth 被安全策略拦截', true);
+  }
+}
+
+async function doSafeReset() {
+  if (!confirm('确认执行防失联复位（停止抓包并恢复默认 2.4G R3G-Diag 管理热点）？')) return;
+  await ubus('r3g.diag', 'safe_reset');
+  toast('防失联复位执行中...');
+}
+
+function copyWs() {
+  navigator.clipboard.writeText(document.getElementById('wsCmd').textContent)
+    .then(() => toast('已复制 Wireshark 实时流命令'))
+    .catch(() => toast('请手动全选复制命令'));
+}
+
+function refreshAll() { pollStatus(); pollScan(); pollLatches(); }
+refreshAll();
+setInterval(pollStatus, 1000);
+setInterval(pollLatches, 3000);
+setInterval(() => { if (LAST_STATUS && LAST_STATUS.scanning) pollScan(); }, 1500);
+</script>
+</body>
+</html>

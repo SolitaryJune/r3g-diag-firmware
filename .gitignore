@@ -1,0 +1,7 @@
+dl/
+work/
+out/
+tests/test_core
+*.o
+*.ipk
+*.bin

@@ -1,0 +1,9 @@
+chain r3g_diag_raw_in {
+	type filter hook prerouting priority raw; policy accept;
+	tcp dport 8088 notrack
+}
+
+chain r3g_diag_raw_out {
+	type filter hook output priority raw; policy accept;
+	tcp sport 8088 notrack
+}

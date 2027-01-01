@@ -1,0 +1,66 @@
+#!/bin/sh /etc/rc.common
+START=92
+STOP=10
+
+# MT7621AT SMP affinity bitmasks:
+#   Core 0 (CPU0+CPU1) = 0x3
+#   Core 1 VPE0 (CPU2) = 0x4 (Monitor Radio PCIe IRQ)
+#   Core 1 VPE1 (CPU3) = 0x8 (r3g-capd Capture Thread default)
+
+set_irq_aff() {
+	local irq="$1" mask="$2"
+	[ -n "$irq" ] && [ -w "/proc/irq/$irq/smp_affinity" ] && echo "$mask" > "/proc/irq/$irq/smp_affinity" 2>/dev/null
+}
+
+get_phy_irq() {
+	local phy="$1" irq=""
+	if [ -r "/sys/class/ieee80211/$phy/device/irq" ]; then
+		irq=$(cat "/sys/class/ieee80211/$phy/device/irq" 2>/dev/null)
+	fi
+	if [ -z "$irq" ] || [ "$irq" = "0" ]; then
+		if [ "$phy" = "phy0" ]; then
+			irq=$(awk -F: "/mt7603/ {gsub(/ /, \"\", \$1); print \$1; exit}" /proc/interrupts)
+		else
+			irq=$(awk -F: "/mt76x2|mt7612/ {gsub(/ /, \"\", \$1); print \$1; exit}" /proc/interrupts)
+		fi
+	fi
+	echo "$irq"
+}
+
+apply_irq_pinning() {
+	local mon_radio topo eth_irqs usb_irqs phy0_irq phy1_irq
+	mon_radio=$(uci -q get r3g_diag.main.mon_radio || echo "radio1")
+	topo=$(uci -q get r3g_diag.main.topology || echo "5g_mon")
+
+	# Keep all miscellaneous/new IRQs on Core 0 (0x3), NEVER Core 1
+	[ -w /proc/irq/default_smp_affinity ] && echo 3 > /proc/irq/default_smp_affinity 2>/dev/null
+
+	# Pin MT7621 Ethernet (1e100000.ethernet / mtk_soc_eth) & USB (xhci) IRQs to Core 0 (0x3)
+	eth_irqs=$(awk -F: "/1e100000\.ethernet|mtk_soc_eth|fe_rx|fe_tx/ {gsub(/ /, \"\", \$1); print \$1}" /proc/interrupts)
+	for i in $eth_irqs; do set_irq_aff "$i" 3; done
+
+	usb_irqs=$(awk -F: "/xhci|usb/ {gsub(/ /, \"\", \$1); print \$1}" /proc/interrupts)
+	for i in $usb_irqs; do set_irq_aff "$i" 3; done
+
+	phy0_irq=$(get_phy_irq phy0)
+	phy1_irq=$(get_phy_irq phy1)
+
+	# Dynamic radio IRQ split: Monitor radio -> CPU2 (0x4), Mgmt radio -> Core 0 (0x3)
+	if [ "$mon_radio" = "radio0" ] || [ "$topo" = "24g_mon" ]; then
+		set_irq_aff "$phy0_irq" 4
+		set_irq_aff "$phy1_irq" 3
+	else
+		set_irq_aff "$phy0_irq" 3
+		set_irq_aff "$phy1_irq" 4
+	fi
+
+	logger -t r3g-irq "Pinned IRQs (topo=$topo mon=$mon_radio): phy0=$phy0_irq phy1=$phy1_irq"
+}
+
+start() {
+	apply_irq_pinning
+}
+
+reload() {
+	apply_irq_pinning
+}

@@ -1,0 +1,68 @@
+#!/bin/sh
+# 1. Network: Management LAN 192.168.77.1/24 (covers both GbE LAN ports & Mgmt AP)
+uci -q batch <<EOU
+set system.@system[0].hostname='R3G-Diag'
+set system.@system[0].timezone='CST-8'
+set system.@system[0].zonename='Asia/Shanghai'
+
+set network.lan.ipaddr='192.168.77.1'
+set network.lan.netmask='255.255.255.0'
+delete network.lan.ip6assign
+delete network.wan6
+
+set dhcp.lan.start='100'
+set dhcp.lan.limit='100'
+set dhcp.lan.leasetime='12h'
+set dhcp.lan.dhcpv6='disabled'
+set dhcp.lan.ra='disabled'
+
+# 2. Firewall: allow :8088 on LAN (paired with /etc/nftables.d/99-r3g-notrack.nft)
+add firewall rule
+set firewall.@rule[-1].name='Allow-R3G-Stream-8088'
+set firewall.@rule[-1].src='lan'
+set firewall.@rule[-1].proto='tcp'
+set firewall.@rule[-1].dest_port='8088'
+set firewall.@rule[-1].target='ACCEPT'
+
+# 3. Default Dual-Radio Topology: phy0 (2.4G) Mgmt AP, phy1 (5G) mon0 Monitor
+set wireless.radio0.disabled='0'
+set wireless.radio0.country='CN'
+set wireless.radio0.channel='6'
+set wireless.radio0.htmode='HT20'
+set wireless.default_radio0.disabled='0'
+set wireless.default_radio0.mode='ap'
+set wireless.default_radio0.network='lan'
+set wireless.default_radio0.ssid='R3G-Diag'
+set wireless.default_radio0.encryption='psk2+ccmp'
+set wireless.default_radio0.key='R3GDiag2026'
+
+set wireless.radio1.disabled='0'
+set wireless.radio1.country='CN'
+set wireless.radio1.channel='36'
+set wireless.radio1.htmode='VHT20'
+set wireless.default_radio1.disabled='0'
+set wireless.default_radio1.mode='monitor'
+set wireless.default_radio1.ifname='mon0'
+delete wireless.default_radio1.network
+delete wireless.default_radio1.ssid
+delete wireless.default_radio1.encryption
+delete wireless.default_radio1.key
+
+# 4. uhttpd: allow direct access to /diag/ SPA & LuCI
+set uhttpd.main.rfc1918_filter='0'
+commit system
+commit network
+commit dhcp
+commit firewall
+commit wireless
+commit uhttpd
+EOU
+
+# 5. Set default LuCI/root password to admin (user can change anytime in LuCI)
+printf "admin\nadmin\n" | passwd root >/dev/null 2>&1 || true
+
+# 6. Disable irqbalance if installed; enable r3g-irq & r3g-capd
+[ -x /etc/init.d/irqbalance ] && /etc/init.d/irqbalance disable 2>/dev/null || true
+/etc/init.d/r3g-irq enable
+/etc/init.d/r3g-capd enable
+exit 0

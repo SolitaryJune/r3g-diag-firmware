@@ -1,0 +1,331 @@
+#!/bin/sh
+. /usr/share/libubox/jshn.sh
+
+capd_q() {
+	/usr/sbin/r3g-capd -q "$1" 2>/dev/null || echo '{"ok":false,"error":"r3g-capd unavailable"}'
+}
+
+read_input() {
+	read -r INPUT
+	json_load "${INPUT:-{}}"
+}
+
+lan_carrier_up() {
+	for c in /sys/class/net/lan*/carrier /sys/class/net/eth0/carrier; do
+		[ -r "$c" ] || continue
+		[ "$(cat "$c" 2>/dev/null)" = "1" ] && return 0
+	done
+	return 1
+}
+
+case "$1" in
+list)
+	cat << 'EOJ'
+{
+	"status": {},
+	"capture_start": { "mode": "diag", "channel": 36, "bw": 20, "include_ctrl": false, "include_fcsfail": false, "reset_ring": false },
+	"capture_stop": {},
+	"radio_scan": { "band": 50 },
+	"radio_scan_results": {},
+	"radio_lock_channel": { "channel": 36, "bw": 20 },
+	"latch_list": {},
+	"latch_snapshot": { "sec": 30 },
+	"latch_pin": { "id": 1, "pin": true },
+	"latch_clear": { "id": 0, "all": false },
+	"latch_config": { "enabled": true, "ignore_benign": true, "filter_target": false, "bssid": "", "sta": "" },
+	"trigger_probe": { "bssid": "", "ssid": "", "count": 3 },
+	"trigger_deauth": { "bssid": "", "sta": "", "channel": 36, "authorized": false, "expert": false },
+	"cpu_mode": { "mode": "default" },
+	"ap_switch_band": { "topology": "5g_mon" },
+	"ap_toggle": { "enabled": true },
+	"sys_sync_time": { "epoch": 0 },
+	"safe_reset": {}
+}
+EOJ
+	;;
+call)
+	case "$2" in
+	status)
+		raw=$(capd_q '{"cmd":"status"}')
+		topo=$(uci -q get r3g_diag.main.topology || echo "5g_mon")
+		mgmt=$(uci -q get r3g_diag.main.mgmt_radio || echo "radio0")
+		mon=$(uci -q get r3g_diag.main.mon_radio || echo "radio1")
+		ap_en=$(uci -q get r3g_diag.main.ap_enabled || echo "1")
+		eth_up=false; lan_carrier_up && eth_up=true
+		now_ep=$(date +%s)
+		printf "%s" "$raw" | sed "s/}[[:space:]]*$/,\"topology\":\"$topo\",\"mgmt_radio\":\"$mgmt\",\"mon_radio\":\"$mon\",\"ap_enabled\":$([ "$ap_en" = "1" ] && echo true || echo false),\"lan_up\":$eth_up,\"epoch\":$now_ep}/"
+		;;
+	capture_start)
+		read_input
+		json_get_var mode mode "diag"
+		json_get_var channel channel 0
+		json_get_var bw bw 20
+		json_get_var ctrl include_ctrl 0
+		json_get_var fcs include_fcsfail 0
+		json_get_var rst reset_ring 0
+		json_init
+		json_add_string cmd "capture.start"
+		json_add_string mode "$mode"
+		json_add_int channel "$channel"
+		json_add_int bw "$bw"
+		json_add_boolean include_ctrl "$ctrl"
+		json_add_boolean include_fcsfail "$fcs"
+		json_add_boolean reset_ring "$rst"
+		capd_q "$(json_dump)"
+		;;
+	capture_stop)
+		capd_q '{"cmd":"capture.stop"}'
+		;;
+	radio_scan)
+		read_input
+		json_get_var band band 50
+		mon_r=$(uci -q get r3g_diag.main.mon_radio || echo "radio1")
+		if [ "$mon_r" = "radio1" ] && [ "$band" = "24" ]; then
+			echo '{"ok":false,"error":"已拦截：2.4G 为当前管理热点，请先切换拓扑至监听 2.4G"}'
+			exit 0
+		fi
+		if [ "$mon_r" = "radio0" ] && [ "$band" = "50" ]; then
+			echo '{"ok":false,"error":"已拦截：5G 为当前管理热点，请先切换拓扑至监听 5G"}'
+			exit 0
+		fi
+		json_init
+		json_add_string cmd "radio.scan"
+		json_add_int band "$band"
+		capd_q "$(json_dump)"
+		;;
+	radio_scan_results)
+		capd_q '{"cmd":"radio.scan_results"}'
+		;;
+	radio_lock_channel)
+		read_input
+		json_get_var ch channel 36
+		json_get_var bw bw 20
+		mon_r=$(uci -q get r3g_diag.main.mon_radio || echo "radio1")
+		if [ "$mon_r" = "radio1" ] && [ "$ch" -le 14 ] 2>/dev/null; then
+			echo '{"ok":false,"error":"已拦截：当前监听射频为 5G，禁止切入管理频段 2.4G"}'
+			exit 0
+		fi
+		if [ "$mon_r" = "radio0" ] && [ "$ch" -gt 14 ] 2>/dev/null; then
+			echo '{"ok":false,"error":"已拦截：当前监听射频为 2.4G，禁止切入管理频段 5G"}'
+			exit 0
+		fi
+		json_init
+		json_add_string cmd "radio.lock_channel"
+		json_add_int channel "$ch"
+		json_add_int bw "$bw"
+		capd_q "$(json_dump)"
+		;;
+	latch_list)
+		capd_q '{"cmd":"latch.list"}'
+		;;
+	latch_snapshot)
+		read_input
+		json_get_var sec sec 30
+		json_init
+		json_add_string cmd "latch.snapshot"
+		json_add_int sec "$sec"
+		capd_q "$(json_dump)"
+		;;
+	latch_pin)
+		read_input
+		json_get_var id id 0
+		json_get_var pin pin 1
+		json_init
+		json_add_string cmd "latch.pin"
+		json_add_int id "$id"
+		json_add_boolean pin "$pin"
+		capd_q "$(json_dump)"
+		;;
+	latch_clear)
+		read_input
+		json_get_var id id 0
+		json_get_var all all 0
+		json_init
+		json_add_string cmd "latch.clear"
+		json_add_int id "$id"
+		json_add_boolean all "$all"
+		capd_q "$(json_dump)"
+		;;
+	latch_config)
+		read_input
+		json_get_var en enabled 1
+		json_get_var ign ignore_benign 1
+		json_get_var ft filter_target 0
+		json_get_var bssid bssid ""
+		json_get_var sta sta ""
+		json_init
+		json_add_string cmd "latch.config"
+		json_add_boolean enabled "$en"
+		json_add_boolean ignore_benign "$ign"
+		json_add_boolean filter_target "$ft"
+		json_add_string bssid "$bssid"
+		json_add_string sta "$sta"
+		capd_q "$(json_dump)"
+		;;
+	trigger_probe)
+		read_input
+		json_get_var bssid bssid ""
+		json_get_var ssid ssid ""
+		json_get_var cnt count 3
+		json_init
+		json_add_string cmd "trigger.probe"
+		json_add_string bssid "$bssid"
+		json_add_string ssid "$ssid"
+		json_add_int count "$cnt"
+		capd_q "$(json_dump)"
+		;;
+	trigger_deauth)
+		read_input
+		json_get_var bssid bssid ""
+		json_get_var sta sta ""
+		json_get_var ch channel 0
+		json_get_var auth authorized 0
+		json_get_var exp expert 0
+		json_init
+		json_add_string cmd "trigger.deauth"
+		json_add_string bssid "$bssid"
+		json_add_string sta "$sta"
+		json_add_int channel "$ch"
+		json_add_boolean authorized "$auth"
+		json_add_boolean expert "$exp"
+		capd_q "$(json_dump)"
+		;;
+	cpu_mode)
+		read_input
+		json_get_var mode mode "default"
+		json_init
+		json_add_string cmd "cpu.mode"
+		json_add_string mode "$mode"
+		capd_q "$(json_dump)"
+		;;
+	ap_switch_band)
+		read_input
+		json_get_var topo topology "5g_mon"
+		ssid=$(uci -q get r3g_diag.main.ap_ssid || echo "R3G-Diag")
+		key=$(uci -q get r3g_diag.main.ap_key || echo "R3GDiag2026")
+		if [ "$topo" = "24g_mon" ]; then
+			uci -q batch <<EOU
+set r3g_diag.main.topology='24g_mon'
+set r3g_diag.main.mgmt_radio='radio1'
+set r3g_diag.main.mon_radio='radio0'
+set r3g_diag.main.default_channel='6'
+set r3g_diag.main.ap_enabled='1'
+commit r3g_diag
+set wireless.radio1.disabled='0'
+set wireless.radio1.channel='149'
+set wireless.radio1.htmode='VHT20'
+set wireless.default_radio1.disabled='0'
+set wireless.default_radio1.mode='ap'
+set wireless.default_radio1.network='lan'
+set wireless.default_radio1.ssid="$ssid"
+set wireless.default_radio1.encryption='psk2+ccmp'
+set wireless.default_radio1.key="$key"
+delete wireless.default_radio1.ifname
+set wireless.radio0.disabled='0'
+set wireless.radio0.channel='6'
+set wireless.radio0.htmode='HT20'
+set wireless.default_radio0.disabled='0'
+set wireless.default_radio0.mode='monitor'
+set wireless.default_radio0.ifname='mon0'
+delete wireless.default_radio0.network
+delete wireless.default_radio0.ssid
+delete wireless.default_radio0.encryption
+delete wireless.default_radio0.key
+commit wireless
+EOU
+		elif [ "$topo" = "wired_5g" ]; then
+			if ! lan_carrier_up; then
+				echo '{"ok":false,"error":"已拦截：需先插入千兆 LAN 网线才允许关闭管理热点"}'
+				exit 0
+			fi
+			uci -q batch <<EOU
+set r3g_diag.main.topology='wired_5g'
+set r3g_diag.main.mgmt_radio='none'
+set r3g_diag.main.mon_radio='radio1'
+set r3g_diag.main.default_channel='36'
+set r3g_diag.main.ap_enabled='0'
+commit r3g_diag
+set wireless.default_radio0.disabled='1'
+set wireless.radio1.disabled='0'
+set wireless.default_radio1.disabled='0'
+set wireless.default_radio1.mode='monitor'
+set wireless.default_radio1.ifname='mon0'
+commit wireless
+EOU
+		else
+			uci -q batch <<EOU
+set r3g_diag.main.topology='5g_mon'
+set r3g_diag.main.mgmt_radio='radio0'
+set r3g_diag.main.mon_radio='radio1'
+set r3g_diag.main.default_channel='36'
+set r3g_diag.main.ap_enabled='1'
+commit r3g_diag
+set wireless.radio0.disabled='0'
+set wireless.radio0.channel='6'
+set wireless.radio0.htmode='HT20'
+set wireless.default_radio0.disabled='0'
+set wireless.default_radio0.mode='ap'
+set wireless.default_radio0.network='lan'
+set wireless.default_radio0.ssid="$ssid"
+set wireless.default_radio0.encryption='psk2+ccmp'
+set wireless.default_radio0.key="$key"
+delete wireless.default_radio0.ifname
+set wireless.radio1.disabled='0'
+set wireless.radio1.channel='36'
+set wireless.radio1.htmode='VHT20'
+set wireless.default_radio1.disabled='0'
+set wireless.default_radio1.mode='monitor'
+set wireless.default_radio1.ifname='mon0'
+delete wireless.default_radio1.network
+delete wireless.default_radio1.ssid
+delete wireless.default_radio1.encryption
+delete wireless.default_radio1.key
+commit wireless
+EOU
+		fi
+		( sleep 1; wifi reload; sleep 2; /etc/init.d/r3g-irq reload; /etc/init.d/r3g-capd restart ) >/dev/null 2>&1 &
+		json_init
+		json_add_boolean ok 1
+		json_add_string topology "$topo"
+		json_dump
+		;;
+	ap_toggle)
+		read_input
+		json_get_var en enabled 1
+		mgmt=$(uci -q get r3g_diag.main.mgmt_radio || echo "radio0")
+		if [ "$en" = "0" ] && ! lan_carrier_up; then
+			echo '{"ok":false,"error":"已拦截：必须先连接有线 LAN 口才能关闭管理热点"}'
+			exit 0
+		fi
+		if [ "$mgmt" = "radio0" ] || [ "$mgmt" = "radio1" ]; then
+			uci set wireless.default_${mgmt}.disabled=$([ "$en" = "1" ] && echo 0 || echo 1)
+			uci set r3g_diag.main.ap_enabled="$en"
+			uci commit wireless
+			uci commit r3g_diag
+			( sleep 1; wifi reload ) >/dev/null 2>&1 &
+		fi
+		json_init
+		json_add_boolean ok 1
+		json_add_boolean ap_enabled "$en"
+		json_dump
+		;;
+	sys_sync_time)
+		read_input
+		json_get_var ep epoch 0
+		if [ "$ep" -gt 1700000000 ] 2>/dev/null; then
+			date -u -s "@$ep" >/dev/null 2>&1
+			json_init
+			json_add_boolean ok 1
+			json_add_int epoch "$(date +%s)"
+			json_dump
+		else
+			echo '{"ok":false,"error":"invalid epoch"}'
+		fi
+		;;
+	safe_reset)
+		( sleep 1; /usr/libexec/r3g-safe-reset.sh ) >/dev/null 2>&1 &
+		echo '{"ok":true}'
+		;;
+	esac
+	;;
+esac

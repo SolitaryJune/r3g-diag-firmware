@@ -1,0 +1,35 @@
+{
+	"luci-app-r3g-diag": {
+		"description": "Grant access to Xiaomi R3G V5.1 Wireless Diagnostic Engine",
+		"read": {
+			"ubus": {
+				"r3g.diag": [
+					"status",
+					"radio_scan_results",
+					"latch_list"
+				]
+			}
+		},
+		"write": {
+			"ubus": {
+				"r3g.diag": [
+					"capture_start",
+					"capture_stop",
+					"radio_scan",
+					"radio_lock_channel",
+					"latch_snapshot",
+					"latch_pin",
+					"latch_clear",
+					"latch_config",
+					"trigger_probe",
+					"trigger_deauth",
+					"cpu_mode",
+					"ap_switch_band",
+					"ap_toggle",
+					"sys_sync_time",
+					"safe_reset"
+				]
+			}
+		}
+	}
+}
